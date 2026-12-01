@@ -166,7 +166,7 @@ function Parametros() {
     <div className="grid gap-4 xl:grid-cols-2">
       <div className="xl:col-span-2 space-y-2">{acao.erro && <Aviso tom="ruim">{acao.erro}</Aviso>}{ok && <Aviso tom="bom">{ok}</Aviso>}</div>
       <Cartao titulo="Agenda do robô">
-        <Campo rotulo="Horários das rodadas (HH:MM, separados por vírgula; até 6)" dica="Vazio deixa a agenda desligada. A agenda só passa a valer depois do corte, quando o OS acionar o robô."><input className={campoCls} value={estado.horarios} onChange={(e) => set({ horarios: e.target.value })} placeholder="07:00, 13:00" /></Campo>
+        <Campo rotulo="Horários das rodadas (HH:MM, separados por vírgula; até 6)" dica="Horário de Brasília. Em cada horário o robô roda sozinho para todas as contas, com a data do dia, e traz só os eventos novos. Vazio desliga a agenda."><input className={campoCls} value={estado.horarios} onChange={(e) => set({ horarios: e.target.value })} placeholder="07:00, 13:00" /></Campo>
         <div className="mt-2"><Botao disabled={acao.ocupado} onClick={() => gravar("robo.agenda", { horarios: estado.horarios.split(",").map((x: string) => x.trim()).filter(Boolean) })}>Salvar agenda</Botao></div>
       </Cartao>
       <Cartao titulo="Alerta de preço divergente">

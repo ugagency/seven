@@ -67,7 +67,7 @@ export default function Captura() {
               {(exec.dados || []).map((e) => (
                 <li key={e.id} className="py-2">
                   <div className="flex items-center justify-between gap-2"><span>{fmtDataHora(e.iniciada_em)}</span><Etiqueta tom={e.situacao === "sucesso" ? "bom" : e.situacao === "falha" ? "ruim" : "info"}>{e.situacao}</Etiqueta></div>
-                  <div className="text-[12px] text-[#667085]">{fmtNum(e.linhas_novas)} linha(s) nova(s) · {e.por || "sistema"}{e.erro && ` · ${e.erro}`}</div>
+                  <div className="text-[12px] text-[#667085]">{e.origem === "agenda" ? "Robô pela agenda" + (e.situacao === "sucesso" ? " · disparo aceito" : "") : `${fmtNum(e.linhas_novas)} linha(s) nova(s) · ${e.por || "sistema"}`}{e.erro && ` · ${e.erro}`}</div>
                 </li>
               ))}
             </ul>
