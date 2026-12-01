@@ -141,6 +141,11 @@ export const fmtDataHora = (v?: string | null) => (v ? new Date(v).toLocaleStrin
 // Pagina do evento no Coupa da Vale (a mesma que o robo abre). Abre com a sessao do Coupa que estiver logada no navegador.
 export const linkCoupa = (evento?: string | number | null) => (evento ? `https://vale.coupahost.com/quotes/external_responses/${encodeURIComponent(String(evento))}/edit` : null);
 
+export const COUPA_LOGIN = "https://vale.coupahost.com/sessions/supplier_login";
+// Sempre a mesma aba do Coupa: entrar e depois abrir o evento reaproveitam a janela (o Coupa da erro 500 sem login
+// e nao tem endereco de retorno depois do login).
+export const abrirNoCoupa = (url: string) => { window.open(url, "seven-coupa"); };
+
 export const fmtNum = (v?: number | null, casas = 0) => (v === null || v === undefined ? "" : v.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas === 0 ? 3 : casas }));
 export const fmtReais = (v?: number | null) => (v === null || v === undefined ? "" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
 export function diasAte(prazo?: string | null) {

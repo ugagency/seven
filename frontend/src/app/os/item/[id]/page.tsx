@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { ArrowLeft, ExternalLink, Mail, Search } from "lucide-react";
-import { ANDAMENTOS, Aviso, Botao, Campo, Cartao, Etiqueta, EtiquetaAba, Estado, NIVEIS, Rotulo, api, campoCls, diasAte, fmtData, fmtDataHora, fmtNum, fmtReais, linkCoupa, td, textoPrazo, th, theadCls, tomAndamento, tomNivel, useAcao, useApi, useEu, type J } from "../../_lib";
+import { ANDAMENTOS, Aviso, Botao, Campo, Cartao, Etiqueta, EtiquetaAba, Estado, NIVEIS, Rotulo, api, campoCls, diasAte, fmtData, fmtDataHora, fmtNum, fmtReais, linkCoupa, COUPA_LOGIN, abrirNoCoupa, td, textoPrazo, th, theadCls, tomAndamento, tomNivel, useAcao, useApi, useEu, type J } from "../../_lib";
 
 const ALERTAS: Record<string, string> = {
   parece_total: "Parece valor total, não unitário",
@@ -34,6 +34,7 @@ function Valores({ v }: { v: J }) {
 }
 
 export default function Ficha() {
+  const [coupaAberto, setCoupaAberto] = useState(false);
   const { id } = useParams<{ id: string }>();
   const eu = useEu();
   const ficha = useApi<J>(`/os/itens/${id}`);
@@ -116,19 +117,30 @@ export default function Ficha() {
             </div>
             <p className="mt-2 text-[13px] text-[#667085]">Evento{" "}
               {linkCoupa(item.numero_evento) ? (
-                <a href={linkCoupa(item.numero_evento)!} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-[#00756D] hover:underline" title="Abrir o evento no Coupa da Vale (nova aba)">
+                <a href={linkCoupa(item.numero_evento)!} target="seven-coupa" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-[#00756D] hover:underline" title="Abrir o evento no Coupa da Vale (precisa estar logado no Coupa)">
                   {item.numero_evento}<ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /><span className="sr-only">abrir no Coupa</span>
                 </a>
               ) : item.numero_evento} · {d.contas.map((c: J) => c.nome).join(" e ")}{item.linhas > 1 && ` · ${item.linhas} linhas deste produto no evento (quantidade somada)`}{item.responsavel && ` · em cotação por ${item.responsavel}`}</p>
+            {coupaAberto && linkCoupa(item.numero_evento) && (
+              <div className="mt-3 max-w-[640px] rounded-xl border border-[#D0D5DD] bg-white p-4 text-[14px]" role="region" aria-label="Abrir o evento no Coupa">
+                <p className="text-[#344054]">O Coupa só abre o evento com o login feito. Sem login, ele mostra &quot;Erro interno&quot; em vez da tela de entrada.</p>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <Botao type="button" onClick={() => abrirNoCoupa(COUPA_LOGIN)}>1. Entrar no Coupa</Botao>
+                  <Botao type="button" variante="primario" onClick={() => abrirNoCoupa(linkCoupa(item.numero_evento)!)}>2. Abrir o evento {item.numero_evento}</Botao>
+                  <Botao type="button" variante="texto" onClick={() => navigator.clipboard?.writeText(String(item.numero_evento))}>Copiar número</Botao>
+                </div>
+                <p className="mt-2 text-[12px] text-[#667085]">Entre com a conta do CNPJ que vai responder ({d.contas.map((c: J) => c.nome).join(" ou ")}). Já logado hoje? Vá direto ao passo 2. Os dois botões usam a mesma aba do Coupa.</p>
+              </div>
+            )}
           </div>
           {podeCotar && (
             <div className="flex flex-wrap gap-2">
               {item.andamento === "a_cotar" && <Botao variante="primario" disabled={acao.ocupado} onClick={() => andamento("em_cotacao")}>Assumir cotação</Botao>}
               {item.andamento === "em_cotacao" && <Botao disabled={acao.ocupado} onClick={() => andamento("a_cotar")}>Devolver para a fila</Botao>}
               {linkCoupa(item.numero_evento) && (
-                <a href={linkCoupa(item.numero_evento)!} target="_blank" rel="noopener noreferrer" className="inline-flex h-[40px] items-center gap-1.5 rounded-lg border border-[#D0D5DD] bg-white px-4 text-[14px] font-medium text-[#0B1A2A] hover:border-[#0B1A2A]">
-                  Abrir no Coupa<ExternalLink className="h-4 w-4" aria-hidden="true" />
-                </a>
+                <Botao type="button" aria-expanded={coupaAberto} onClick={() => setCoupaAberto((v) => !v)}>
+                  Abrir no Coupa<ExternalLink className="ml-1.5 inline h-4 w-4" aria-hidden="true" />
+                </Botao>
               )}
               {d.transicoes.includes("declinada") && <Botao variante="perigo" onClick={() => setDeclinando(!declinando)}>Declinar</Botao>}
               {item.andamento === "declinada" && <Botao disabled={acao.ocupado} onClick={() => andamento("a_cotar")}>Reabrir</Botao>}
