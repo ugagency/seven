@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { ArrowLeft, ExternalLink, Mail, Search } from "lucide-react";
-import { ANDAMENTOS, Aviso, Botao, Campo, Cartao, Etiqueta, EtiquetaAba, Estado, NIVEIS, Rotulo, api, campoCls, diasAte, fmtData, fmtDataHora, fmtNum, fmtReais, td, textoPrazo, th, theadCls, tomAndamento, tomNivel, useAcao, useApi, useEu, type J } from "../../_lib";
+import { ANDAMENTOS, Aviso, Botao, Campo, Cartao, Etiqueta, EtiquetaAba, Estado, NIVEIS, Rotulo, api, campoCls, diasAte, fmtData, fmtDataHora, fmtNum, fmtReais, linkCoupa, td, textoPrazo, th, theadCls, tomAndamento, tomNivel, useAcao, useApi, useEu, type J } from "../../_lib";
 
 const ALERTAS: Record<string, string> = {
   parece_total: "Parece valor total, não unitário",
@@ -114,12 +114,22 @@ export default function Ficha() {
                 {item.uf || "UF não informada"} · {fmtNum(item.quantidade)} {unidade} · encerra <span className={`font-semibold ${urgente || item.expirado ? "text-[#B42318]" : ""}`}>{fmtData(item.prazo)}</span> ({textoPrazo(item.prazo)})
               </span>
             </div>
-            <p className="mt-2 text-[13px] text-[#667085]">Evento {item.numero_evento} · {d.contas.map((c: J) => c.nome).join(" e ")}{item.linhas > 1 && ` · ${item.linhas} linhas deste produto no evento (quantidade somada)`}{item.responsavel && ` · em cotação por ${item.responsavel}`}</p>
+            <p className="mt-2 text-[13px] text-[#667085]">Evento{" "}
+              {linkCoupa(item.numero_evento) ? (
+                <a href={linkCoupa(item.numero_evento)!} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-[#00756D] hover:underline" title="Abrir o evento no Coupa da Vale (nova aba)">
+                  {item.numero_evento}<ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /><span className="sr-only">abrir no Coupa</span>
+                </a>
+              ) : item.numero_evento} · {d.contas.map((c: J) => c.nome).join(" e ")}{item.linhas > 1 && ` · ${item.linhas} linhas deste produto no evento (quantidade somada)`}{item.responsavel && ` · em cotação por ${item.responsavel}`}</p>
           </div>
           {podeCotar && (
             <div className="flex flex-wrap gap-2">
               {item.andamento === "a_cotar" && <Botao variante="primario" disabled={acao.ocupado} onClick={() => andamento("em_cotacao")}>Assumir cotação</Botao>}
               {item.andamento === "em_cotacao" && <Botao disabled={acao.ocupado} onClick={() => andamento("a_cotar")}>Devolver para a fila</Botao>}
+              {linkCoupa(item.numero_evento) && (
+                <a href={linkCoupa(item.numero_evento)!} target="_blank" rel="noopener noreferrer" className="inline-flex h-[40px] items-center gap-1.5 rounded-lg border border-[#D0D5DD] bg-white px-4 text-[14px] font-medium text-[#0B1A2A] hover:border-[#0B1A2A]">
+                  Abrir no Coupa<ExternalLink className="h-4 w-4" aria-hidden="true" />
+                </a>
+              )}
               {d.transicoes.includes("declinada") && <Botao variante="perigo" onClick={() => setDeclinando(!declinando)}>Declinar</Botao>}
               {item.andamento === "declinada" && <Botao disabled={acao.ocupado} onClick={() => andamento("a_cotar")}>Reabrir</Botao>}
             </div>
