@@ -38,8 +38,10 @@ export default function Evento() {
   const registrar = () => acao.rodar(async () => {
     const r = await api(`/os/eventos/${encodeURIComponent(evento)}/solicitacoes`, { metodo: "POST", corpo: {
       fornecedor_id: rasc!.fornecedor.id, item_ids: rasc!.item_ids, assunto: rasc!.assunto, texto: rasc!.texto, registrar: true } });
-    window.location.href = `mailto:${encodeURIComponent(r.para || "")}?subject=${encodeURIComponent(r.assunto)}&body=${encodeURIComponent(r.texto)}`;
-    setFeito(`Pedido para ${rasc!.fornecedor.nome} registrado em ${rasc!.item_ids.length} item(ns).`);
+    if (!r.enviado) window.location.href = `mailto:${encodeURIComponent(r.para || "")}?subject=${encodeURIComponent(r.assunto)}&body=${encodeURIComponent(r.texto)}`;
+    setFeito(r.enviado
+      ? `E-mail enviado para ${rasc!.fornecedor.nome} (${r.para}) com ${rasc!.item_ids.length} item(ns). Você está em cópia; a resposta chega para você.`
+      : `Pedido para ${rasc!.fornecedor.nome} registrado em ${rasc!.item_ids.length} item(ns).`);
     setRasc(null); ev.recarregar();
   });
 
@@ -123,9 +125,9 @@ export default function Evento() {
                       <p className="text-[13px] text-[#344054]">Itens: {rasc.item_ids.map((x: number) => nomeItem[x]).join("; ")}</p>
                       <Campo rotulo="Assunto"><input className={campoCls} value={rasc.assunto} onChange={(e) => setRasc({ ...rasc, assunto: e.target.value })} /></Campo>
                       <Campo rotulo="Mensagem" dica="O envio é bloqueado se o texto tiver qualquer valor em reais ou preço de compra registrado."><textarea rows={14} className={`${campoCls} mono text-[13px]`} value={rasc.texto} onChange={(e) => setRasc({ ...rasc, texto: e.target.value })} /></Campo>
-                      {!rasc.para && <Aviso tom="alerta">Este fornecedor não tem e-mail cadastrado. O programa de e-mail vai abrir sem destinatário.</Aviso>}
+                      {!rasc.para && <Aviso tom="alerta">{rasc.envio_direto ? "Este fornecedor não tem e-mail cadastrado. Cadastre o e-mail para enviar." : "Este fornecedor não tem e-mail cadastrado. O programa de e-mail vai abrir sem destinatário."}</Aviso>}
                       <div className="flex gap-2">
-                        <Botao variante="primario" disabled={acao.ocupado} onClick={registrar}>Registrar e abrir no meu e-mail</Botao>
+                        <Botao variante="primario" disabled={acao.ocupado || (rasc.envio_direto && !rasc.para)} onClick={registrar}>{rasc.envio_direto ? (acao.ocupado ? "Enviando..." : "Enviar e-mail") : "Registrar e abrir no meu e-mail"}</Botao>
                         <Botao onClick={() => setRasc(null)}>Cancelar</Botao>
                       </div>
                     </div>

@@ -51,6 +51,7 @@ export default function Ficha() {
   const [buscaF, setBuscaF] = useState("");
   const achados = useApi<J>(buscaF.trim().length >= 2 ? "/os/fornecedores" : null, { busca: buscaF });
   const [email, setEmail] = useState<J | null>(null);
+  const [enviadoOk, setEnviadoOk] = useState("");
   const [nova, setNova] = useState<J>({ fornecedor_id: "", conta_id: "", preco_compra: "", ipi: "", frete: "", preco_venda: "" });
   const [just, setJust] = useState<Record<number, string>>({});
   const [res, setRes] = useState({ resultado: "ganha", pedido_venda: "" });
@@ -80,7 +81,8 @@ export default function Ficha() {
   const registrarEmail = () =>
     acao.rodar(async () => {
       const r = await api("/os/solicitacoes", { metodo: "POST", corpo: { item_id: Number(id), fornecedor_id: email!.fornecedor.id, assunto: email!.assunto, texto: email!.texto, registrar: true } });
-      window.location.href = `mailto:${encodeURIComponent(r.para || "")}?subject=${encodeURIComponent(r.assunto)}&body=${encodeURIComponent(r.texto)}`;
+      if (!r.enviado) window.location.href = `mailto:${encodeURIComponent(r.para || "")}?subject=${encodeURIComponent(r.assunto)}&body=${encodeURIComponent(r.texto)}`;
+      setEnviadoOk(r.enviado ? `E-mail enviado para ${email!.fornecedor.nome} (${r.para}). Você está em cópia; a resposta chega para você.` : "");
       setEmail(null); sol.recarregar();
     });
 
@@ -281,15 +283,16 @@ export default function Ficha() {
                   <div className="space-y-3">
                     <Campo rotulo="Assunto"><input className={campoCls} value={email.assunto} onChange={(e) => setEmail({ ...email, assunto: e.target.value })} /></Campo>
                     <Campo rotulo="Mensagem" dica="O envio é bloqueado se o texto tiver qualquer valor em reais ou preço de compra registrado."><textarea rows={10} className={`${campoCls} mono text-[13px]`} value={email.texto} onChange={(e) => setEmail({ ...email, texto: e.target.value })} /></Campo>
-                    {!email.para && <Aviso tom="alerta">Este fornecedor não tem e-mail cadastrado. O programa de e-mail vai abrir sem destinatário.</Aviso>}
+                    {!email.para && <Aviso tom="alerta">{email.envio_direto ? "Este fornecedor não tem e-mail cadastrado. Cadastre o e-mail para enviar." : "Este fornecedor não tem e-mail cadastrado. O programa de e-mail vai abrir sem destinatário."}</Aviso>}
                     {acao.erro && <Aviso tom="ruim">{acao.erro}</Aviso>}
                     <div className="flex gap-2">
-                      <Botao variante="primario" disabled={acao.ocupado} onClick={registrarEmail}>Registrar e abrir no meu e-mail</Botao>
+                      <Botao variante="primario" disabled={acao.ocupado || (email.envio_direto && !email.para)} onClick={registrarEmail}>{email.envio_direto ? (acao.ocupado ? "Enviando..." : "Enviar e-mail") : "Registrar e abrir no meu e-mail"}</Botao>
                       <Botao onClick={() => setEmail(null)}>Cancelar</Botao>
                     </div>
                   </div>
                 </div>
               )}
+              {enviadoOk && <div className="mt-3"><Aviso tom="bom">{enviadoOk}</Aviso></div>}
               {sol.dados && sol.dados.length > 0 && (
                 <p className="mt-3 text-[12px] text-[#667085]">Pedidos registrados: {sol.dados.map((s) => `${s.fornecedor} em ${fmtDataHora(s.enviada_em)} por ${s.por || "?"}`).join("; ")}.</p>
               )}
