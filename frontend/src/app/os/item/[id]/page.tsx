@@ -153,6 +153,13 @@ export default function Ficha() {
             <Botao type="submit" variante="perigo" disabled={acao.ocupado}>Confirmar declínio</Botao>
           </form>
         )}
+        {produto.metodo === "ia" && produto.nivel === "provavel" && (
+          <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-[#E9D7FE] bg-[#F9F5FF] px-4 py-3 text-[14px] text-[#53389E]">
+            <span>Identificado pela IA a partir da descrição da Vale{produto.fabricante || produto.referencia ? `: ${[produto.fabricante, produto.referencia].filter(Boolean).join(" / ")}` : ""}. Confira e confirme.</span>
+            {podeResolver && <Botao disabled={acao.ocupado} onClick={() => acao.rodar(async () => { await api(`/os/conferencia/${produto.id}`, { metodo: "POST", corpo: { acao: "novo_produto", motivo: "identificacao da IA confirmada" } }); tudo(); })}>Confirmar identificação</Botao>}
+            {podeResolver && <Botao variante="texto" disabled={acao.ocupado} onClick={() => acao.rodar(async () => { await api(`/os/conferencia/${produto.id}`, { metodo: "POST", corpo: { acao: "voltar_conferencia", motivo: "identificacao da IA recusada" } }); tudo(); })}>Está errado: mandar para a conferência</Botao>}
+          </div>
+        )}
         {produto.descricao && <p className="mono mt-4 text-[12.5px] leading-relaxed text-[#344054]">{produto.descricao}</p>}
         {d.linhas[0]?.link_evento && <a href={d.linhas[0].link_evento} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1.5 text-[14px] font-semibold text-[#00756D] hover:underline"><ExternalLink className="h-4 w-4" aria-hidden /> Abrir o evento no Coupa</a>}
       </div>

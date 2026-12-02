@@ -13,7 +13,7 @@ function Caso({ p, feito }: { p: J; feito: () => void }) {
   const achados = useApi<J[]>(modo === "associar" && busca.trim().length >= 2 ? "/os/produtos" : null, { busca });
   const pode = eu.pode("identificacao.resolver");
   const decidir = (corpo: J) => acao.rodar(async () => { await api(`/os/conferencia/${p.id}`, { metodo: "POST", corpo }); feito(); });
-  const [ia, setIa] = useState<J | null>(null);
+  const [ia, setIa] = useState<J | null>(p.sugestao_ia ? { sugestao: p.sugestao_ia, confianca: p.sugestao_ia.confianca, motivo: p.sugestao_ia.motivo, pronta: true } : null);
   const pedirIa = () => acao.rodar(async () => setIa(await api(`/os/conferencia/${p.id}/sugestao-ia`, { metodo: "POST" })));
 
   return (
@@ -21,6 +21,7 @@ function Caso({ p, feito }: { p: J; feito: () => void }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="font-medium text-[#0B1A2A]">{p.nome}</div>
+          {p.ia_tipo && <div className="text-[12px] text-[#6941C6]">IA leu: {p.ia_tipo}{p.ia_especificacao ? ` · ${p.ia_especificacao}` : ""} (descrição insuficiente para identificar sozinha)</div>}
           <p className="mt-1 break-words text-[14px] leading-relaxed text-[#344054] [overflow-wrap:anywhere]">{p.descricao || "Sem descrição na captura."}</p>
           <div className="mt-2 flex flex-wrap gap-1">
             {(p.codigos || []).map((c: string) => <Etiqueta key={c}>cód. {c}</Etiqueta>)}
@@ -55,7 +56,7 @@ function Caso({ p, feito }: { p: J; feito: () => void }) {
                   </div>
                 </>
               ) : <div className="text-[#53389E]">{ia.motivo || "A IA não encontrou um produto cadastrado que seja a mesma peça."}</div>}
-              <p className="mt-2 text-[12px] text-[#6941C6]">A IA compara com até 15 produtos parecidos do cadastro. Nada é juntado sem a sua confirmação.</p>
+              <p className="mt-2 text-[12px] text-[#6941C6]">{ia.pronta ? "Sugestão preparada automaticamente. " : ""}A IA compara com até 15 produtos parecidos do cadastro. Nada é juntado sem a sua confirmação.</p>
             </div>
           )}
           {modo === "associar" && (
@@ -90,6 +91,9 @@ export default function Conferencia() {
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState("");
   const { dados, erro, carregando, recarregar } = useApi<J>("/os/conferencia", { pagina, busca: filtro });
+  const eu = useEu();
+  const st = useApi<J>(eu.pode("identificacao.resolver") ? "/os/admin/ia/status" : null);
+  const acao = useAcao();
   return (
     <>
       <Titulo sub="Produtos com item em aberto cuja descrição não basta para identificar a peça. O sistema não força identificação; a decisão vale para as próximas vezes.">Conferência manual</Titulo>
@@ -97,6 +101,20 @@ export default function Conferencia() {
         <input aria-label="Buscar" className={campoCls} placeholder="Filtrar pela descrição" value={busca} onChange={(e) => setBusca(e.target.value)} />
         <Botao type="submit">Filtrar</Botao>
       </form>
+      {st.dados && (
+        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-[#E9D7FE] bg-[#F9F5FF] px-4 py-3 text-[14px] text-[#53389E]">
+          <span>
+            Identificação com IA: <b>{fmtNum(st.dados.identificados_pela_ia)}</b> produto(s) identificados e retirados da conferência
+            {st.dados.pendentes > 0 ? <> · <b>{fmtNum(st.dados.pendentes)}</b> aguardando leitura (roda sozinho a cada 3 minutos)</> : " · nada pendente"}
+            {st.dados.sugestoes_prontas > 0 && <> · <b>{fmtNum(st.dados.sugestoes_prontas)}</b> com sugestão pronta abaixo</>}
+          </span>
+          {st.dados.pendentes > 0 && st.dados.ia_configurada && (
+            <Botao disabled={acao.ocupado} onClick={() => acao.rodar(async () => { await api("/os/admin/ia/processar", { metodo: "POST" }); st.recarregar(); recarregar(); })}>{acao.ocupado ? "Processando..." : "Processar agora"}</Botao>
+          )}
+          {!st.dados.ia_configurada && <span>A IA ainda não está configurada neste ambiente.</span>}
+          {acao.erro && <span className="text-[#B42318]">{acao.erro}</span>}
+        </div>
+      )}
       <Estado erro={erro} carregando={carregando && !dados} vazio={dados && !dados.produtos.length && "Nada para conferir agora."}>
         <p className="mb-2 text-[14px] text-[#667085]">{fmtNum(dados?.total)} produto(s) aguardando decisão.</p>
         <div className="space-y-3">{dados?.produtos.map((p: J) => <Caso key={p.id} p={p} feito={recarregar} />)}</div>
