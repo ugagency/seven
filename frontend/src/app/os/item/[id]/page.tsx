@@ -289,7 +289,7 @@ export default function Ficha() {
             </Estado>
           </Cartao>
 
-          <Cartao titulo="Cotações anteriores" sub={`${d.anteriores.length + d.historico_importado.length} registro${d.anteriores.length + d.historico_importado.length === 1 ? "" : "s"}`} semPadding>
+          <Cartao titulo="Cotações anteriores" sub={`${d.anteriores.length + d.historico_importado.length} registro${d.anteriores.length + d.historico_importado.length === 1 ? "" : "s"} · só o que foi cotado no Seven OS ou tem fornecedor e preço na base`} semPadding>
             {d.anteriores.length || d.historico_importado.length ? (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[600px] border-collapse">
@@ -322,7 +322,7 @@ export default function Ficha() {
                   </tbody>
                 </table>
               </div>
-            ) : <p className="px-5 py-5 text-[14px] text-[#667085]">Primeira aparição deste produto: sem cotação anterior.</p>}
+            ) : <p className="px-5 py-5 text-[14px] text-[#667085]">Nenhuma cotação anterior com fornecedor e preço, nem no Seven OS nem na base da Seven.</p>}
           </Cartao>
 
           <Cartao titulo="Mesma peça, códigos diferentes">
