@@ -105,7 +105,7 @@ export default function Conferencia() {
         <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-[#E9D7FE] bg-[#F9F5FF] px-4 py-3 text-[14px] text-[#53389E]">
           <span>
             Identificação com IA: <b>{fmtNum(st.dados.identificados_pela_ia)}</b> produto(s) identificados e retirados da conferência
-            {st.dados.pendentes > 0 ? <> · <b>{fmtNum(st.dados.pendentes)}</b> aguardando leitura (roda sozinho a cada 3 minutos)</> : " · nada pendente"}
+            {st.dados.pendentes > 0 ? <> · <b>{fmtNum(st.dados.pendentes)}</b> aguardando leitura (roda sozinho a cada minuto)</> : " · nada pendente"}
             {st.dados.sugestoes_prontas > 0 && <> · <b>{fmtNum(st.dados.sugestoes_prontas)}</b> com sugestão pronta abaixo</>}
           </span>
           {st.dados.pendentes > 0 && st.dados.ia_configurada && (
