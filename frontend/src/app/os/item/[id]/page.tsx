@@ -120,7 +120,7 @@ export default function Ficha() {
                 <a href={linkCoupa(item.numero_evento)!} target="seven-coupa" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-[#00756D] hover:underline" title="Abrir o evento no Coupa da Vale (precisa estar logado no Coupa)">
                   {item.numero_evento}<ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /><span className="sr-only">abrir no Coupa</span>
                 </a>
-              ) : item.numero_evento} · {d.contas.map((c: J) => c.nome).join(" e ")}{item.linhas > 1 && ` · ${item.linhas} linhas deste produto no evento (quantidade somada)`}{item.responsavel && ` · em cotação por ${item.responsavel}`}</p>
+              ) : item.numero_evento}{d.itens_no_evento > 1 && <> (<Link href={`/os/evento/${encodeURIComponent(item.numero_evento)}`} className="font-medium text-[#00756D] hover:underline">ver os {d.itens_no_evento} itens do evento</Link>)</>} · {d.contas.map((c: J) => c.nome).join(" e ")}{item.linhas > 1 && ` · ${item.linhas} linhas deste produto no evento (quantidade somada)`}{item.responsavel && ` · em cotação por ${item.responsavel}`}</p>
             {coupaAberto && linkCoupa(item.numero_evento) && (
               <div className="mt-3 max-w-[640px] rounded-xl border border-[#D0D5DD] bg-white p-4 text-[14px]" role="region" aria-label="Abrir o evento no Coupa">
                 <p className="text-[#344054]">O Coupa só abre o evento com o login feito. Sem login, ele mostra &quot;Erro interno&quot; em vez da tela de entrada.</p>
@@ -209,6 +209,45 @@ export default function Ficha() {
                       </li>
                     ))}
                   </ul>
+                </div>
+              )}
+
+              {(forn.dados?.sugestoes_web.length ?? 0) > 0 && (
+                <div className="mt-4 rounded-lg border border-[#E9D7FE] bg-[#F9F5FF] p-4">
+                  <Rotulo className="text-[#53389E]">Encontrados na internet · confira antes de confirmar</Rotulo>
+                  <ul className="mt-2 space-y-3">
+                    {forn.dados!.sugestoes_web.map((s: J) => (
+                      <li key={s.id} className="text-[14px]">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="font-semibold">{s.nome}</span>{s.fornecedor_id && <span className="ml-2"><Etiqueta tom="bom">já cadastrado</Etiqueta></span>}
+                            <div className="text-[13px] text-[#53389E]">{[[s.cidade, s.uf].filter(Boolean).join(" · "), s.telefone, s.email].filter(Boolean).join(" · ") || "sem contato encontrado"}</div>
+                            {s.motivo && <div className="text-[13px] text-[#344054]">{s.motivo}</div>}
+                            <div className="mt-1 flex flex-wrap gap-3 text-[13px]">
+                              {s.site && <a href={s.site} target="_blank" rel="noopener noreferrer" className="font-medium text-[#00756D] hover:underline">site</a>}
+                              {s.fonte_url && <a href={s.fonte_url} target="_blank" rel="noopener noreferrer" className="font-medium text-[#00756D] hover:underline">fonte</a>}
+                            </div>
+                          </div>
+                          {podeVincular && (
+                            <span className="flex gap-1">
+                              <Botao disabled={acao.ocupado} onClick={() => acao.rodar(async () => { await api(`/os/sugestoes-web/${s.id}/confirmar`, { metodo: "POST" }); tudo(); })}>Confirmar</Botao>
+                              <Botao variante="texto" disabled={acao.ocupado} onClick={() => acao.rodar(async () => { await api(`/os/sugestoes-web/${s.id}/descartar`, { metodo: "POST" }); forn.recarregar(); })}>Descartar</Botao>
+                            </span>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-2 text-[12px] text-[#6941C6]">Confirmar cadastra o fornecedor (se ainda não existir) e liga a este produto. Ligue ou confira o site antes.</p>
+                </div>
+              )}
+
+              {podeVincular && forn.dados && (
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <Botao disabled={acao.ocupado || !forn.dados.busca_web_ativa} onClick={() => acao.rodar(async () => { await api(`/os/produtos/${pid}/buscar-fornecedores`, { metodo: "POST" }); forn.recarregar(); })}>
+                    <Search className="h-4 w-4" aria-hidden /> {acao.ocupado ? "Buscando..." : "Buscar fornecedor na internet"}
+                  </Botao>
+                  <span className="text-[12px] text-[#667085]">{forn.dados.busca_web_ativa ? "Usa nome, fabricante e referência. Nenhum preço sai do sistema. Leva até 1 minuto." : "Busca na internet ainda não configurada neste ambiente."}</span>
                 </div>
               )}
 

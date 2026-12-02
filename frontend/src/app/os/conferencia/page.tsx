@@ -13,6 +13,8 @@ function Caso({ p, feito }: { p: J; feito: () => void }) {
   const achados = useApi<J[]>(modo === "associar" && busca.trim().length >= 2 ? "/os/produtos" : null, { busca });
   const pode = eu.pode("identificacao.resolver");
   const decidir = (corpo: J) => acao.rodar(async () => { await api(`/os/conferencia/${p.id}`, { metodo: "POST", corpo }); feito(); });
+  const [ia, setIa] = useState<J | null>(null);
+  const pedirIa = () => acao.rodar(async () => setIa(await api(`/os/conferencia/${p.id}/sugestao-ia`, { metodo: "POST" })));
 
   return (
     <Cartao>
@@ -36,7 +38,26 @@ function Caso({ p, feito }: { p: J; feito: () => void }) {
             <Botao variante={modo === "associar" ? "primario" : "secundario"} onClick={() => setModo(modo === "associar" ? "" : "associar")}>É um produto que já existe</Botao>
             <Botao variante={modo === "novo" ? "primario" : "secundario"} onClick={() => setModo(modo === "novo" ? "" : "novo")}>É um produto novo</Botao>
             <Botao variante="texto" disabled={acao.ocupado} onClick={() => decidir({ acao: "nao_identificavel" })}>Não dá para identificar</Botao>
+            <Botao variante="texto" disabled={acao.ocupado} onClick={pedirIa}>{acao.ocupado && !ia ? "Consultando a IA..." : "Pedir sugestão da IA"}</Botao>
           </div>
+          {ia && (
+            <div className="mt-3 rounded-lg border border-[#E9D7FE] bg-[#F9F5FF] p-3 text-[14px]" role="status">
+              {ia.sugestao ? (
+                <>
+                  <div className="font-medium text-[#42307D]">A IA acha que é o mesmo produto que: {ia.sugestao.nome}</div>
+                  <div className="text-[13px] text-[#53389E]">
+                    {[ia.sugestao.fabricante, ia.sugestao.referencia].filter(Boolean).join(" · ")}{(ia.sugestao.codigos || []).length ? ` · cód. ${ia.sugestao.codigos.join(", ")}` : ""} · confiança {ia.confianca}
+                  </div>
+                  {ia.motivo && <p className="mt-1 text-[13px] text-[#53389E]">{ia.motivo}</p>}
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Botao variante="primario" disabled={acao.ocupado} onClick={() => decidir({ acao: "associar", destino_id: ia.sugestao.id, motivo: "sugestão da IA confirmada" })}>Confirmar e juntar</Botao>
+                    <Botao variante="texto" onClick={() => setIa(null)}>Não é este</Botao>
+                  </div>
+                </>
+              ) : <div className="text-[#53389E]">{ia.motivo || "A IA não encontrou um produto cadastrado que seja a mesma peça."}</div>}
+              <p className="mt-2 text-[12px] text-[#6941C6]">A IA compara com até 15 produtos parecidos do cadastro. Nada é juntado sem a sua confirmação.</p>
+            </div>
+          )}
           {modo === "associar" && (
             <div className="mt-3">
               <Campo rotulo="Buscar o produto certo (nome, referência ou código)"><input autoFocus className={campoCls} value={busca} onChange={(e) => setBusca(e.target.value)} /></Campo>
