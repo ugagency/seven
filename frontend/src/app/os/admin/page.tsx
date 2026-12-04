@@ -157,6 +157,7 @@ function Parametros() {
     pct: String(atual("alertas.divergencia_pct", 30)),
     motivos: (atual("listas.motivos_declinio", []) as string[]).join("\n"),
     categorias: (atual("listas.categorias", []) as string[]).join("\n"),
+    dias: String(atual("resultado.dias_sem_ganho", 15)),
   } : null);
   const gravar = (chave: string, valor: any) => acao.rodar(async () => { await api(`/os/admin/parametros/${chave}`, { metodo: "PUT", corpo: { valor } }); setOk(`Salvo: ${chave}`); setV(null); recarregar(); });
   const linhas = (t: string) => t.split("\n").map((x) => x.trim()).filter(Boolean);
@@ -172,6 +173,10 @@ function Parametros() {
       <Cartao titulo="Alerta de preço divergente">
         <Campo rotulo="Diferença máxima em relação ao último preço de compra (%)" dica="Acima disso a cotação pede correção ou justificativa. Padrão provisório: 30%."><input inputMode="decimal" className={campoCls} value={estado.pct} onChange={(e) => set({ pct: e.target.value })} /></Campo>
         <div className="mt-2"><Botao disabled={acao.ocupado} onClick={() => gravar("alertas.divergencia_pct", Number(estado.pct.replace(",", ".")))}>Salvar limite</Botao></div>
+      </Cartao>
+      <Cartao titulo="Resultado das cotações">
+        <Campo rotulo="Dias sem pedido para contar como não ganha" dica="O Coupa só avisa quando a Seven ganha. Cotada sem pedido até esse número de dias depois do encerramento do evento passa a contar como não ganha na taxa de vitória. Se o pedido chegar depois, ainda dá para marcar como ganha. Padrão: 15."><input inputMode="numeric" className={campoCls} value={estado.dias} onChange={(e) => set({ dias: e.target.value })} /></Campo>
+        <div className="mt-2"><Botao disabled={acao.ocupado || !/^\d+$/.test(estado.dias.trim())} onClick={() => gravar("resultado.dias_sem_ganho", Number(estado.dias.trim()))}>Salvar prazo</Botao></div>
       </Cartao>
       <Cartao titulo="Motivos de declínio">
         <Campo rotulo="Um por linha"><textarea rows={6} className={campoCls} value={estado.motivos} onChange={(e) => set({ motivos: e.target.value })} /></Campo>

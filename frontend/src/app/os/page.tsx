@@ -226,7 +226,7 @@ function Fila() {
             <option value="abertos">Em aberto</option><option value="expirados">Expirados</option><option value="todos">Todos</option>
           </select>
           <select aria-label="Andamento" className={campoCls} style={{ width: 190 }} value={f.andamento} onChange={(e) => muda({ andamento: e.target.value, situacao: e.target.value && !["a_cotar", "em_cotacao"].includes(e.target.value) ? "todos" : f.situacao })}>
-            <option value="">Qualquer andamento</option>{Object.entries(ANDAMENTOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            <option value="">Qualquer andamento</option>{Object.entries(ANDAMENTOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}<option value="aguardando_pedido">Cotada, aguardando pedido</option><option value="sem_pedido">Cotada, sem pedido (não ganha)</option>
           </select>
           <select aria-label="CNPJ" className={campoCls} style={{ width: 170 }} value={f.conta} onChange={(e) => muda({ conta: e.target.value })}>
             <option value="">Todos os CNPJs</option>{eu.contas.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
@@ -292,7 +292,7 @@ function Fila() {
                       </td>
                       <td className="px-4 py-4 align-top">
                         <div className="flex flex-col items-start gap-1">
-                          {i.expirado ? <Etiqueta tom="ruim">Expirada</Etiqueta> : i.andamento !== "a_cotar" ? <Etiqueta tom={tomAndamento(i.andamento)}>{ANDAMENTOS[i.andamento]}</Etiqueta> : <EtiquetaAba aba={i.aba} />}
+                          {i.expirado ? <Etiqueta tom="ruim">Expirada</Etiqueta> : i.sem_pedido ? <Etiqueta>Cotada, sem pedido</Etiqueta> : i.andamento !== "a_cotar" ? <Etiqueta tom={tomAndamento(i.andamento)}>{ANDAMENTOS[i.andamento]}</Etiqueta> : <EtiquetaAba aba={i.aba} />}
                           {i.responsavel && <span className="text-[12px] text-[#667085]">{i.andamento === "em_cotacao" ? "em cotação por" : "com"} {i.responsavel}</span>}
                         </div>
                       </td>

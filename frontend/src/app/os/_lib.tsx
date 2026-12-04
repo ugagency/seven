@@ -164,7 +164,7 @@ export function textoPrazo(prazo?: string | null) {
 }
 
 export const ABAS: Record<string, string> = { pronto: "Pronto", falta_fornecedor: "Falta fornecedor", produto_novo: "Produto novo", conferencia: "Conferência manual" };
-export const ANDAMENTOS: Record<string, string> = { a_cotar: "A cotar", em_cotacao: "Em cotação", enviada: "Enviada no Coupa", declinada: "Declinada", ganha: "Ganha", perdida: "Perdida" };
+export const ANDAMENTOS: Record<string, string> = { a_cotar: "A cotar", em_cotacao: "Em cotação", enviada: "Cotada", declinada: "Declinada", ganha: "Ganha", perdida: "Perdida" };
 export const NIVEIS: Record<string, string> = { certeza: "Certeza", provavel: "Provável", conferir: "A conferir", nao_identificavel: "Não identificável" };
 
 // ---------- pecas de interface (identidade do prototipo: cantos retos, marinho #0B1A2A, verde-agua #00A99D) ----------
