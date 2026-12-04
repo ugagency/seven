@@ -175,7 +175,7 @@ function Parametros() {
         <div className="mt-2"><Botao disabled={acao.ocupado} onClick={() => gravar("alertas.divergencia_pct", Number(estado.pct.replace(",", ".")))}>Salvar limite</Botao></div>
       </Cartao>
       <Cartao titulo="Resultado das cotações">
-        <Campo rotulo="Dias sem pedido para contar como não ganha" dica="O Coupa só avisa quando a Seven ganha. Cotada sem pedido até esse número de dias depois do encerramento do evento passa a contar como não ganha na taxa de vitória. Se o pedido chegar depois, ainda dá para marcar como ganha. Padrão: 15."><input inputMode="numeric" className={campoCls} value={estado.dias} onChange={(e) => set({ dias: e.target.value })} /></Campo>
+        <Campo rotulo="Dias sem pedido para contar como perdida" dica="O Coupa só avisa quando a Seven ganha. Item enviado ao Coupa sem pedido até esse número de dias depois do encerramento do evento passa a contar como perdido. Se o pedido chegar depois, ainda dá para marcar como ganha. Padrão: 15."><input inputMode="numeric" className={campoCls} value={estado.dias} onChange={(e) => set({ dias: e.target.value })} /></Campo>
         <div className="mt-2"><Botao disabled={acao.ocupado || !/^\d+$/.test(estado.dias.trim())} onClick={() => gravar("resultado.dias_sem_ganho", Number(estado.dias.trim()))}>Salvar prazo</Botao></div>
       </Cartao>
       <Cartao titulo="Motivos de declínio">

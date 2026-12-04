@@ -111,7 +111,7 @@ export default function Ficha() {
               {d.codigos.slice(0, 3).map((c: J) => <Etiqueta key={c.codigo} tom="contorno" mono>{c.codigo}</Etiqueta>)}
               {d.codigos.length > 3 && <Etiqueta tom="contorno">+{d.codigos.length - 3} códigos</Etiqueta>}
               <Etiqueta>{d.ocorrencias} ocorrência{d.ocorrencias > 1 ? "s" : ""}</Etiqueta>
-              {item.expirado ? <Etiqueta tom="ruim">Expirada</Etiqueta> : item.andamento !== "a_cotar" ? <Etiqueta tom={item.sem_pedido ? "neutro" : tomAndamento(item.andamento)}>{item.sem_pedido ? "Cotada, sem pedido" : ANDAMENTOS[item.andamento]}</Etiqueta> : <EtiquetaAba aba={item.aba} />}
+              {item.expirado ? <Etiqueta tom="ruim">Expirada</Etiqueta> : item.andamento !== "a_cotar" ? <Etiqueta tom={item.sem_pedido ? "ruim" : tomAndamento(item.andamento)}>{item.sem_pedido ? "Perdida" : ANDAMENTOS[item.andamento]}</Etiqueta> : <EtiquetaAba aba={item.aba} />}
               <span className="text-[#344054]">
                 {item.uf || "UF não informada"} · {fmtNum(item.quantidade)} {unidade} · encerra <span className={`font-semibold ${urgente || item.expirado ? "text-[#B42318]" : ""}`}>{fmtData(item.prazo)}</span> ({textoPrazo(item.prazo)})
               </span>
@@ -440,18 +440,18 @@ export default function Ficha() {
                   <form onSubmit={(e) => { e.preventDefault(); acao.rodar(async () => { await api(`/os/itens/${id}/resultado`, { metodo: "POST", corpo: { resultado: "ganha", pedido_venda: res.pedido_venda } }); tudo(); }); }} className="flex flex-wrap items-end gap-2">
                     <Campo rotulo="Corrigir nº do pedido"><input className={`${campoCls} mono`} value={res.pedido_venda} onChange={(e) => setRes({ ...res, pedido_venda: e.target.value })} /></Campo>
                     <Botao type="submit" disabled={acao.ocupado || !res.pedido_venda.trim()}>Salvar</Botao>
-                    <Botao type="button" variante="texto" disabled={acao.ocupado} onClick={() => acao.rodar(async () => { await api(`/os/itens/${id}/resultado`, { metodo: "POST", corpo: { resultado: "cotada" } }); tudo(); })}>Desfazer: voltar para cotada</Botao>
+                    <Botao type="button" variante="texto" disabled={acao.ocupado} onClick={() => acao.rodar(async () => { await api(`/os/itens/${id}/resultado`, { metodo: "POST", corpo: { resultado: "cotada" } }); tudo(); })}>Desfazer: voltar para enviada</Botao>
                   </form>
                 </div>
               ) : item.andamento === "perdida" ? (
                 <div className="flex items-center gap-3 text-[14px]">Registrada como perdida.
-                  <Botao variante="texto" disabled={acao.ocupado} onClick={() => acao.rodar(async () => { await api(`/os/itens/${id}/resultado`, { metodo: "POST", corpo: { resultado: "cotada" } }); tudo(); })}>Voltar para cotada</Botao>
+                  <Botao variante="texto" disabled={acao.ocupado} onClick={() => acao.rodar(async () => { await api(`/os/itens/${id}/resultado`, { metodo: "POST", corpo: { resultado: "cotada" } }); tudo(); })}>Voltar para enviada</Botao>
                 </div>
               ) : (
                 <form onSubmit={(e) => { e.preventDefault(); acao.rodar(async () => { await api(`/os/itens/${id}/resultado`, { metodo: "POST", corpo: { resultado: "ganha", pedido_venda: res.pedido_venda } }); tudo(); }); }} className="space-y-3">
                   <p className="text-[14px] text-[#344054]">O Coupa só avisa quando a Seven ganha. Chegou o pedido? Marque aqui. {item.sem_pedido
-                    ? `Este item passou de ${item.dias_sem_ganho} dias do encerramento sem pedido e já conta como não ganho nos indicadores; se o pedido chegar, ainda dá para marcar.`
-                    : `Sem pedido até ${item.dias_sem_ganho} dias depois do encerramento, ele passa a contar como não ganho.`}</p>
+                    ? `Passou de ${item.dias_sem_ganho} dias do encerramento sem pedido, então conta como perdida. Se o pedido chegar, ainda dá para marcar como ganha.`
+                    : `Sem pedido até ${item.dias_sem_ganho} dias depois do encerramento, passa a contar como perdida.`}</p>
                   <div className="flex flex-wrap items-end gap-2">
                     <Campo rotulo="Nº do pedido (PO)"><input className={`${campoCls} mono`} value={res.pedido_venda} onChange={(e) => setRes({ ...res, pedido_venda: e.target.value })} /></Campo>
                     <Botao type="submit" variante="primario" disabled={acao.ocupado}>Marcar como ganha</Botao>
