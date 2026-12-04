@@ -115,6 +115,47 @@ function ModoTV({ ind, atualizado, onSair }: { ind: Record<string, J>; atualizad
   );
 }
 
+const NOME_MES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const nomeMes = (m: string) => `${NOME_MES[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
+
+/** O mesmo quadro do Power BI "Desempenho VALE" da Seven, calculado no OS. */
+function Desempenho({ conta }: { conta: string }) {
+  const [mes, setMes] = useState("");
+  const [pessoas, setPessoas] = useState<string[]>([]);
+  const eq = useApi<J>("/os/equipe");
+  const { dados: d, erro, carregando } = useApi<J>("/os/painel/desempenho", { mes, pessoa: pessoas, conta });
+  const equipe: J[] = eq.dados?.equipe || [];
+  const chip = (ativo: boolean) => `rounded-lg border px-3 py-1.5 text-[13px] font-medium ${ativo ? "border-[#00756D] bg-[#00A99D] text-white" : "border-[#D0D5DD] bg-white text-[#344054] hover:bg-[#F8F9FB]"}`;
+  const st: J[] = d?.status || [];
+  const maior = Math.max(1, ...st.map((x) => x.linhas));
+  return (
+    <>
+      <Secao titulo="Desempenho" sub="o mesmo quadro do Power BI, pelo prazo do evento no mês" />
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <button className={chip(!pessoas.length)} onClick={() => setPessoas([])}>Todos</button>
+        {equipe.map((p) => <button key={p.user_id} className={chip(pessoas.includes(p.user_id))} aria-pressed={pessoas.includes(p.user_id)} onClick={() => setPessoas(pessoas.includes(p.user_id) ? pessoas.filter((x) => x !== p.user_id) : [...pessoas, p.user_id])}>{p.nome}</button>)}
+        <span className="mx-2 h-6 w-px bg-[#EAECF0]" />
+        {(d?.meses || []).slice(0, 6).map((m: string) => <button key={m} className={chip((mes || d?.mes) === m)} onClick={() => setMes(m)}>{nomeMes(m)}</button>)}
+      </div>
+      {erro && <Estado erro={erro} carregando={false} />}
+      {d && (
+        <div className={`grid gap-5 lg:grid-cols-4 ${carregando ? "opacity-60" : ""}`}>
+          <Bloco titulo="Linhas a trabalhar" sub={nomeMes(d.mes)}><div className="text-[40px] font-semibold tabular-nums">{fmtNum(d.linhas)}</div></Bloco>
+          <Bloco titulo="Linhas apresentadas ao cliente" sub={d.media_dia != null ? `${fmtNum(d.media_dia, 2)} por dia útil (${d.dias_uteis} dias)` : "mês ainda não começou"}><div className="text-[40px] font-semibold tabular-nums">{fmtNum(d.apresentadas)}</div></Bloco>
+          <Bloco titulo="Apresentado ao cliente" sub="linhas apresentadas sobre linhas a trabalhar">
+            <div className="text-[40px] font-semibold tabular-nums">{d.pct_apresentado != null ? `${fmtNum(d.pct_apresentado, 2)}%` : "–"}</div>
+            <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-[#EAECF0]"><div className="h-full bg-[#00A99D]" style={{ width: `${Math.min(100, d.pct_apresentado || 0)}%` }} /></div>
+          </Bloco>
+          <Bloco titulo="Total orçado" sub="venda x quantidade das apresentadas" restrito>{d.total_orcado != null ? <div className="text-[32px] font-semibold tabular-nums">{fmtReais(d.total_orcado)}</div> : <p className="text-[14px] text-[#667085]">Sem permissão para ver valores de venda.</p>}</Bloco>
+          <Bloco titulo="Linhas por status" sub={d.base} className="lg:col-span-4">
+            {st.length ? <div className="space-y-3">{st.map((x) => <Barra key={x.status} rotulo={x.status} pct={(100 * x.linhas) / maior} cor={x.status === "Preço apresentado ao cliente" ? "#00A99D" : x.status === "Ainda não cotado" ? "#98A2B3" : "#0B1A2A"} valor={fmtNum(x.linhas)} />)}</div> : <p className="text-[14px] text-[#667085]">Nenhum item com prazo neste mês.</p>}
+          </Bloco>
+        </div>
+      )}
+    </>
+  );
+}
+
 function Painel() {
   const eu = useEu();
   const router = useRouter();
@@ -157,6 +198,7 @@ function Painel() {
       {tv && dados && <ModoTV ind={ind} atualizado={atualizado} onSair={() => setTv(false)} />}
       <Estado erro={erro} carregando={carregando && !dados}>
         <div className={carregando ? "opacity-60" : ""}>
+          <Desempenho conta={conta} />
           <Secao titulo="Operação" sub="o robô e a identificação de produto" />
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             {ind.capturados && (

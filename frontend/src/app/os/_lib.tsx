@@ -30,7 +30,8 @@ async function token() {
 function url(caminho: string, params?: J) {
   const u = new URL(OS_API + caminho);
   Object.entries(params || {}).forEach(([k, v]) => {
-    if (v !== undefined && v !== null && v !== "" && v !== false) u.searchParams.set(k, String(v));
+    if (Array.isArray(v)) v.forEach((x) => u.searchParams.append(k, String(x)));
+    else if (v !== undefined && v !== null && v !== "" && v !== false) u.searchParams.set(k, String(v));
   });
   return u.toString();
 }
