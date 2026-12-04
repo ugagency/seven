@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { ArrowLeft, ExternalLink, Mail, Search } from "lucide-react";
-import { ANDAMENTOS, Aviso, Botao, Campo, Cartao, Etiqueta, EtiquetaAba, Estado, NIVEIS, Rotulo, api, campoCls, diasAte, fmtData, fmtDataHora, fmtNum, fmtReais, linkCoupa, COUPA_LOGIN, abrirNoCoupa, td, textoPrazo, th, theadCls, tomAndamento, tomNivel, useAcao, useApi, useEu, type J } from "../../_lib";
+import { ANDAMENTOS, Aviso, FormDeclinio, SeletorContato, Botao, Campo, Cartao, Etiqueta, EtiquetaAba, Estado, NIVEIS, Rotulo, api, campoCls, diasAte, fmtData, fmtDataHora, fmtNum, fmtReais, linkCoupa, COUPA_LOGIN, abrirNoCoupa, td, textoPrazo, th, theadCls, tomAndamento, tomNivel, useAcao, useApi, useEu, type J } from "../../_lib";
 
 const ALERTAS: Record<string, string> = {
   parece_total: "Parece valor total, não unitário",
@@ -46,7 +46,6 @@ export default function Ficha() {
   const acao = useAcao();
   const tudo = () => { ficha.recarregar(); forn.recarregar(); cot.recarregar(); sol.recarregar(); };
 
-  const [motivo, setMotivo] = useState("");
   const [declinando, setDeclinando] = useState(false);
   const [buscaF, setBuscaF] = useState("");
   const achados = useApi<J>(buscaF.trim().length >= 2 ? "/os/fornecedores" : null, { busca: buscaF });
@@ -65,8 +64,8 @@ export default function Ficha() {
   const atual = cotacoes.find((c) => c.situacao !== "substituida");
   const aceitaCotacao = ["a_cotar", "em_cotacao", "enviada"].includes(item.andamento);
 
-  const andamento = (para: string, mot?: string) =>
-    acao.rodar(async () => { await api(`/os/itens/${id}/andamento`, { metodo: "PATCH", corpo: { para, motivo: mot } }); setDeclinando(false); setMotivo(""); tudo(); });
+  const andamento = (para: string, mot?: string, categoria?: string) =>
+    acao.rodar(async () => { await api(`/os/itens/${id}/andamento`, { metodo: "PATCH", corpo: { para, motivo: mot, categoria } }); setDeclinando(false); tudo(); });
 
   const lancar = () =>
     acao.rodar(async () => {
@@ -77,10 +76,10 @@ export default function Ficha() {
       tudo();
     });
 
-  const abrirEmail = (f: J) => acao.rodar(async () => setEmail({ ...(await api("/os/solicitacoes", { metodo: "POST", corpo: { item_id: Number(id), fornecedor_id: f.id } })), fornecedor: f }));
+  const abrirEmail = (f: J, contato_id?: number) => acao.rodar(async () => setEmail({ ...(await api("/os/solicitacoes", { metodo: "POST", corpo: { item_id: Number(id), fornecedor_id: f.id, contato_id } })), fornecedor: f }));
   const registrarEmail = () =>
     acao.rodar(async () => {
-      const r = await api("/os/solicitacoes", { metodo: "POST", corpo: { item_id: Number(id), fornecedor_id: email!.fornecedor.id, assunto: email!.assunto, texto: email!.texto, registrar: true } });
+      const r = await api("/os/solicitacoes", { metodo: "POST", corpo: { item_id: Number(id), fornecedor_id: email!.fornecedor.id, contato_id: email!.contato_id, assunto: email!.assunto, texto: email!.texto, registrar: true } });
       if (!r.enviado) window.location.href = `mailto:${encodeURIComponent(r.para || "")}?subject=${encodeURIComponent(r.assunto)}&body=${encodeURIComponent(r.texto)}`;
       setEnviadoOk(r.enviado ? `E-mail enviado para ${email!.fornecedor.nome} (${r.para}). Você está em cópia; a resposta chega para você.` : "");
       setEmail(null); sol.recarregar();
@@ -149,12 +148,7 @@ export default function Ficha() {
             </div>
           )}
         </div>
-        {declinando && (
-          <form onSubmit={(e) => { e.preventDefault(); andamento("declinada", motivo); }} className="mt-4 flex flex-wrap items-end gap-2 rounded-xl border border-[#EAECF0] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04),0_1px_3px_rgba(16,24,40,0.05)] p-4">
-            <div className="min-w-64 flex-1"><Campo rotulo="Motivo do declínio (fica guardado para análise)"><input autoFocus required className={campoCls} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ex.: sem fornecedor, prazo curto, fora do portfólio" /></Campo></div>
-            <Botao type="submit" variante="perigo" disabled={acao.ocupado}>Confirmar declínio</Botao>
-          </form>
-        )}
+        {declinando && <FormDeclinio ocupado={acao.ocupado} onCancelar={() => setDeclinando(false)} onConfirmar={(categoria, detalhe) => andamento("declinada", detalhe, categoria)} />}
         {produto.metodo === "ia" && produto.nivel === "provavel" && (
           <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-[#E9D7FE] bg-[#F9F5FF] px-4 py-3 text-[14px] text-[#53389E]">
             <span>Identificado pela IA a partir da descrição da Vale{produto.fabricante || produto.referencia ? `: ${[produto.fabricante, produto.referencia].filter(Boolean).join(" / ")}` : ""}. Confira e confirme.</span>
@@ -281,6 +275,7 @@ export default function Ficha() {
                 <div className="rounded-lg mt-4 border border-[#EAECF0] p-4">
                   <div className="mb-3 text-[15px] font-bold">Pedido de cotação para {email.fornecedor.nome}</div>
                   <div className="space-y-3">
+                    <SeletorContato contatos={email.contatos} valor={email.contato_id} ocupado={acao.ocupado} onTrocar={(cid) => abrirEmail(email.fornecedor, cid)} />
                     <Campo rotulo="Assunto"><input className={campoCls} value={email.assunto} onChange={(e) => setEmail({ ...email, assunto: e.target.value })} /></Campo>
                     <Campo rotulo="Mensagem" dica="O envio é bloqueado se o texto tiver qualquer valor em reais ou preço de compra registrado."><textarea rows={10} className={`${campoCls} mono text-[13px]`} value={email.texto} onChange={(e) => setEmail({ ...email, texto: e.target.value })} /></Campo>
                     {!email.para && <Aviso tom="alerta">{email.envio_direto ? "Este fornecedor não tem e-mail cadastrado. Cadastre o e-mail para enviar." : "Este fornecedor não tem e-mail cadastrado. O programa de e-mail vai abrir sem destinatário."}</Aviso>}

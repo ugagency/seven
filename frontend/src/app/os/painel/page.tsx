@@ -1,10 +1,10 @@
 "use client";
  
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { MessageSquare, Send } from "lucide-react";
-import { ABAS, COR_ABA, Estado, Rotulo, Secao, Titulo, campoCls, fmtData, fmtDataHora, fmtNum, fmtReais, th, theadCls, useApi, useEu, type J } from "../_lib";
+import { ABAS, Botao, COR_ABA, Estado, Rotulo, Secao, Titulo, campoCls, fmtData, fmtDataHora, fmtNum, fmtReais, th, theadCls, useApi, useEu, type J } from "../_lib";
 
 const PERGUNTAS = ["O que encerra até sexta sem fornecedor?", "Quais marcas estão sem fornecedor?", "Como estão os indicadores?"];
 
@@ -62,13 +62,71 @@ function Serie({ serie }: { serie: J[] }) {
   );
 }
 
-export default function Painel() {
+/** Modo TV: tela cheia para a parede da equipe. Atualiza sozinho a cada minuto e não mostra valores restritos. */
+function ModoTV({ ind, atualizado, onSair }: { ind: Record<string, J>; atualizado: Date; onSair: () => void }) {
+  const [agora, setAgora] = useState(new Date());
+  useEffect(() => { const t = setInterval(() => setAgora(new Date()), 15000); return () => clearInterval(t); }, []);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onSair();
+    window.addEventListener("keydown", k);
+    document.documentElement.requestFullscreen?.().catch(() => {});
+    return () => { window.removeEventListener("keydown", k); if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); };
+  }, [onSair]);
+  const serie: J[] = ind.capturados?.serie || [];
+  const hoje = serie.length ? serie[serie.length - 1] : null;
+  const Num = ({ rotulo, v, cor, sub }: { rotulo: string; v: string; cor?: string; sub?: string }) => (
+    <div className="rounded-2xl bg-white/[0.06] p-6">
+      <div className="text-[18px] font-medium uppercase tracking-wide text-white/60">{rotulo}</div>
+      <div className="mt-3 text-[84px] font-semibold leading-none tabular-nums" style={{ color: cor || "#fff" }}>{v}</div>
+      {sub && <div className="mt-3 text-[18px] text-white/60">{sub}</div>}
+    </div>
+  );
+  const lista = (titulo: string, linhas: [string, string][], vazio: string) => (
+    <div className="rounded-2xl bg-white/[0.06] p-6">
+      <div className="mb-4 text-[18px] font-medium uppercase tracking-wide text-white/60">{titulo}</div>
+      {linhas.length ? linhas.map(([a, b]) => (
+        <div key={a} className="flex items-baseline justify-between gap-4 border-b border-white/10 py-2.5 text-[24px] last:border-0">
+          <span className="truncate">{a}</span><span className="font-semibold tabular-nums">{b}</span>
+        </div>
+      )) : <div className="text-[22px] text-white/50">{vazio}</div>}
+    </div>
+  );
+  return (
+    <div className="fixed inset-0 z-50 overflow-auto bg-[#0B1A2A] p-10 text-white">
+      <div className="mb-8 flex items-baseline justify-between">
+        <div className="text-[32px] font-semibold">Seven OS <span className="text-white/50">· cotações</span></div>
+        <div className="text-right">
+          <div className="text-[40px] font-semibold tabular-nums">{agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</div>
+          <div className="text-[15px] text-white/50">dados de {atualizado.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} · <button onClick={onSair} className="underline">sair (Esc)</button></div>
+        </div>
+      </div>
+      <div className="grid gap-6 lg:grid-cols-4">
+        <Num rotulo="Em aberto" v={fmtNum(ind.estados?.valor) || "0"} sub="a cotar ou em cotação" />
+        <Num rotulo="Encerra em 48h" v={fmtNum(ind.encerra_48h?.valor) || "0"} cor="#FDA29B" sub="prazo curto" />
+        <Num rotulo="Capturados hoje" v={hoje ? fmtNum(hoje.linhas) : "0"} cor="#5FE0D4" sub={ind.capturados?.ultima_captura ? `última às ${new Date(ind.capturados.ultima_captura).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : "sem captura"} />
+        <Num rotulo="Declínio no período" v={ind.declinio?.disponivel ? `${fmtNum(ind.declinio.valor, 1)}%` : "–"} sub={ind.declinio?.detalhe} />
+      </div>
+      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+        {lista("Por responsável", (ind.por_responsavel?.tabela || []).slice(0, 8).map((t: J) => [t.pessoa, `${fmtNum(t.itens)}`]), "Nenhum item em aberto.")}
+        {lista("Por estado", Object.entries(ABAS).map(([k, r]) => [r, fmtNum(ind.estados?.abas?.[k] || 0)]), "")}
+        {lista("Marcas sem fornecedor", (ind.marcas_sem_fornecedor?.tabela || []).slice(0, 8).map((t: J) => [t.marca, fmtNum(t.itens)]), "Nenhuma.")}
+      </div>
+    </div>
+  );
+}
+
+function Painel() {
   const eu = useEu();
   const router = useRouter();
   const [dias, setDias] = useState(15);
   const [conta, setConta] = useState("");
   const [pergunta, setPergunta] = useState("");
-  const { dados, erro, carregando } = useApi<J>("/os/painel", { dias, conta });
+  const sp = useSearchParams();
+  const [tv, setTv] = useState(sp.get("tv") === "1");
+  const { dados, erro, carregando, recarregar } = useApi<J>("/os/painel", { dias, conta });
+  const [atualizado, setAtualizado] = useState(new Date());
+  useEffect(() => { if (dados) setAtualizado(new Date()); }, [dados]);
+  useEffect(() => { if (!tv) return; const t = setInterval(recarregar, 60000); return () => clearInterval(t); }, [tv, recarregar]);
   const ind: Record<string, J> = Object.fromEntries((dados?.indicadores || []).map((i: J) => [i.chave, i]));
   const perguntar = (p: string) => p.trim() && router.push(`/os/assistente?pergunta=${encodeURIComponent(p.trim())}`);
 
@@ -78,6 +136,7 @@ export default function Painel() {
         acoes={<>
           <select aria-label="Período" className={campoCls} style={{ width: 170 }} value={dias} onChange={(e) => setDias(Number(e.target.value))}>{[7, 15, 30, 90].map((d) => <option key={d} value={d}>Últimos {d} dias</option>)}</select>
           <select aria-label="CNPJ" className={campoCls} style={{ width: 170 }} value={conta} onChange={(e) => setConta(e.target.value)}><option value="">Todos os CNPJs</option>{eu.contas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select>
+          <Botao onClick={() => setTv(true)} disabled={!dados}>Modo TV</Botao>
         </>}>
         Painel
       </Titulo>
@@ -95,6 +154,7 @@ export default function Painel() {
         </div>
       </form>
 
+      {tv && dados && <ModoTV ind={ind} atualizado={atualizado} onSair={() => setTv(false)} />}
       <Estado erro={erro} carregando={carregando && !dados}>
         <div className={carregando ? "opacity-60" : ""}>
           <Secao titulo="Operação" sub="o robô e a identificação de produto" />
@@ -131,6 +191,28 @@ export default function Painel() {
               <Bloco titulo="Encerra nas próximas 48h" link="/os?prazo=48h">
                 <Grande v={fmtNum(ind.encerra_48h.valor)} cor="#B42318" />
                 <p className="mt-2 text-[13px] text-[#667085]">itens a cotar ou em cotação com prazo curto</p>
+              </Bloco>
+            )}
+          </div>
+
+          {(ind.por_responsavel || ind.declinio_motivos) && <Secao titulo="Equipe" sub="como os itens estão divididos e por que declinamos" />}
+          <div className="grid gap-5 md:grid-cols-2">
+            {ind.por_responsavel && (
+              <Bloco titulo="Itens abertos por responsável" sub={`${fmtNum(ind.por_responsavel.valor)} itens`} link="/os">
+                {ind.por_responsavel.tabela.length ? (
+                  <div className="space-y-3">
+                    {ind.por_responsavel.tabela.slice(0, 8).map((t: J) => <Barra key={t.pessoa} rotulo={t.pessoa} sub={t.em_cotacao ? `${fmtNum(t.em_cotacao)} em cotação` : undefined} pct={ind.por_responsavel.valor ? (100 * t.itens) / ind.por_responsavel.valor : 0} cor={t.pessoa === "Sem responsável" ? "#E0A33A" : "#0B1A2A"} valor={fmtNum(t.itens)} />)}
+                  </div>
+                ) : <p className="text-[14px] text-[#667085]">Nenhum item em aberto.</p>}
+              </Bloco>
+            )}
+            {ind.declinio_motivos && (
+              <Bloco titulo="Declínios por motivo" sub={ind.declinio_motivos.detalhe} link={ind.declinio_motivos.link}>
+                {ind.declinio_motivos.disponivel ? (
+                  <div className="space-y-3">
+                    {ind.declinio_motivos.tabela.map((t: J) => <Barra key={t.motivo} rotulo={t.motivo} pct={(100 * t.itens) / ind.declinio_motivos.valor} cor="#7A5210" valor={fmtNum(t.itens)} />)}
+                  </div>
+                ) : <Indisponivel i={ind.declinio_motivos} />}
               </Bloco>
             )}
           </div>
@@ -186,4 +268,8 @@ export default function Painel() {
       </Estado>
     </>
   );
+}
+
+export default function Pagina() {
+  return <Suspense fallback={null}><Painel /></Suspense>;
 }

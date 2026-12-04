@@ -5,6 +5,46 @@ import { Aviso, Botao, Campo, Cartao, Etiqueta, Estado, Titulo, api, campoCls, f
 
 const VAZIO = { nome: "", cidade: "", uf: "", contato: "", telefone: "", email: "", observacao: "", marcas: "" };
 
+function Vendedores({ fid, contatos, pode, aoMudar }: { fid: number; contatos: J[]; pode: boolean; aoMudar: () => void }) {
+  const acao = useAcao();
+  const [novo, setNovo] = useState({ nome: "", email: "", telefone: "", cargo: "" });
+  const adicionar = () => acao.rodar(async () => { await api(`/os/fornecedores/${fid}/contatos`, { metodo: "POST", corpo: novo }); setNovo({ nome: "", email: "", telefone: "", cargo: "" }); aoMudar(); });
+  const mudar = (cid: number, corpo: J) => acao.rodar(async () => { await api(`/os/contatos/${cid}`, { metodo: "PATCH", corpo }); aoMudar(); });
+  return (
+    <div className="mt-4 border-t border-[#F0F2F5] pt-3 text-[14px]">
+      <p className="font-semibold">Vendedores ({contatos.length})</p>
+      <p className="text-[12px] text-[#667085]">O pedido de cotação sai para o principal, ou para o vendedor escolhido na hora de enviar.</p>
+      <ul className="mt-2 divide-y divide-[#F0F2F5]">
+        {contatos.map((c) => (
+          <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <div>
+              <span className="font-medium">{c.nome || "Sem nome"}</span>{c.cargo && <span className="text-[#667085]"> · {c.cargo}</span>}{c.principal && <> <Etiqueta tom="bom">principal</Etiqueta></>}
+              <div className="text-[12px] text-[#667085]">{[c.email, c.telefone].filter(Boolean).join(" · ") || "sem contato"}</div>
+            </div>
+            {pode && (
+              <span className="flex gap-1">
+                {!c.principal && <Botao variante="texto" disabled={acao.ocupado} onClick={() => mudar(c.id, { principal: true })}>Tornar principal</Botao>}
+                <Botao variante="texto" disabled={acao.ocupado} onClick={() => mudar(c.id, { ativo: false })}>Remover</Botao>
+              </span>
+            )}
+          </li>
+        ))}
+        {!contatos.length && <li className="py-2 text-[#667085]">Nenhum vendedor cadastrado.</li>}
+      </ul>
+      {pode && (
+        <form onSubmit={(e) => { e.preventDefault(); adicionar(); }} className="mt-2 grid gap-2 md:grid-cols-5">
+          <input aria-label="Nome do vendedor" className={campoCls} placeholder="Nome do vendedor" value={novo.nome} onChange={(e) => setNovo({ ...novo, nome: e.target.value })} />
+          <input aria-label="E-mail do vendedor" type="email" className={campoCls} placeholder="E-mail" value={novo.email} onChange={(e) => setNovo({ ...novo, email: e.target.value })} />
+          <input aria-label="Telefone do vendedor" className={campoCls} placeholder="Telefone" value={novo.telefone} onChange={(e) => setNovo({ ...novo, telefone: e.target.value })} />
+          <input aria-label="Cargo" className={campoCls} placeholder="Cargo (opcional)" value={novo.cargo} onChange={(e) => setNovo({ ...novo, cargo: e.target.value })} />
+          <Botao type="submit" disabled={acao.ocupado || !(novo.nome || novo.email || novo.telefone)}>Adicionar vendedor</Botao>
+        </form>
+      )}
+      {acao.erro && <div className="mt-2"><Aviso tom="ruim">{acao.erro}</Aviso></div>}
+    </div>
+  );
+}
+
 export default function Fornecedores() {
   const eu = useEu();
   const pode = eu.pode("fornecedor.vincular");
@@ -45,7 +85,7 @@ export default function Fornecedores() {
             <div className="md:col-span-2"><Campo rotulo="Nome"><input required autoFocus className={campoCls} value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} /></Campo></div>
             <Campo rotulo="Cidade"><input className={campoCls} value={form.cidade || ""} onChange={(e) => setForm({ ...form, cidade: e.target.value })} /></Campo>
             <Campo rotulo="UF"><input maxLength={2} className={campoCls} value={form.uf || ""} onChange={(e) => setForm({ ...form, uf: e.target.value.toUpperCase() })} /></Campo>
-            <Campo rotulo="Contato"><input className={campoCls} value={form.contato || ""} onChange={(e) => setForm({ ...form, contato: e.target.value })} /></Campo>
+            <Campo rotulo={form.id ? "Contato (antigo; use Vendedores abaixo)" : "Vendedor principal"}><input className={campoCls} value={form.contato || ""} onChange={(e) => setForm({ ...form, contato: e.target.value })} /></Campo>
             <Campo rotulo="Telefone"><input className={campoCls} value={form.telefone || ""} onChange={(e) => setForm({ ...form, telefone: e.target.value })} /></Campo>
             <div className="md:col-span-2"><Campo rotulo="E-mail"><input type="email" className={campoCls} value={form.email || ""} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Campo></div>
             <div className="md:col-span-2"><Campo rotulo="Marcas que atende" dica="Separe por vírgula. Vira sugestão nos produtos dessas marcas."><input className={campoCls} value={form.marcas || ""} onChange={(e) => setForm({ ...form, marcas: e.target.value })} placeholder="SKF, NSK" /></Campo></div>
@@ -54,6 +94,7 @@ export default function Fornecedores() {
             {acao.erro && <div className="md:col-span-4"><Aviso tom="ruim">{acao.erro}</Aviso></div>}
             <div className="flex gap-2 md:col-span-4"><Botao type="submit" variante="primario" disabled={acao.ocupado}>Salvar</Botao><Botao type="button" onClick={() => setForm(null)}>Cancelar</Botao></div>
           </form>
+          {form.id && detalhe.dados && <Vendedores fid={form.id} contatos={detalhe.dados.contatos || []} pode={pode} aoMudar={() => { detalhe.recarregar(); recarregar(); }} />}
           {form.id && detalhe.dados && (
             <div className="mt-4 border-t border-[#F0F2F5] pt-3 text-[14px]">
               {detalhe.dados.outros_nomes.length > 0 && <p className="text-[#667085]">Outras escritas do nome: {detalhe.dados.outros_nomes.join(", ")}</p>}

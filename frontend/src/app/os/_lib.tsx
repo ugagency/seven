@@ -287,3 +287,48 @@ export function useAcao() {
   }, []);
   return { erro, ocupado, rodar, limpar: () => setErro(null) };
 }
+
+/** Declinio com motivo escolhido na lista da Seven (Admin > listas). "Outro" pede o detalhe por escrito. */
+export function FormDeclinio({ ocupado, onConfirmar, onCancelar, compacto = false }:
+  { ocupado?: boolean; onConfirmar: (categoria: string, detalhe: string) => void; onCancelar?: () => void; compacto?: boolean }) {
+  const { dados } = useApi<J>("/os/listas/motivos-declinio");
+  const [categoria, setCategoria] = useState("");
+  const [detalhe, setDetalhe] = useState("");
+  const motivos: string[] = dados?.motivos || [];
+  const pedeDetalhe = categoria.toLowerCase().startsWith("outro");
+  const pronto = !!categoria && (!pedeDetalhe || !!detalhe.trim());
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); if (pronto) onConfirmar(categoria, detalhe.trim()); }}
+      className={compacto ? "flex flex-wrap items-end gap-2" : "mt-4 flex flex-wrap items-end gap-2 rounded-xl border border-[#EAECF0] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_1px_3px_rgba(16,24,40,0.05)]"}>
+      <div className="min-w-56 flex-1">
+        <Campo rotulo="Motivo do declínio">
+          <select autoFocus required className={campoCls} value={categoria} onChange={(e) => setCategoria(e.target.value)}>
+            <option value="">Escolha o motivo</option>
+            {motivos.map((m) => <option key={m} value={m}>{m}</option>)}
+          </select>
+        </Campo>
+      </div>
+      <div className="min-w-56 flex-1">
+        <Campo rotulo={pedeDetalhe ? "Descreva o motivo" : "Detalhe (opcional)"}>
+          <input required={pedeDetalhe} className={campoCls} value={detalhe} onChange={(e) => setDetalhe(e.target.value)} />
+        </Campo>
+      </div>
+      <Botao type="submit" variante="perigo" disabled={ocupado || !pronto}>Confirmar declínio</Botao>
+      {onCancelar && <Botao type="button" variante="texto" onClick={onCancelar}>Cancelar</Botao>}
+    </form>
+  );
+}
+
+/** Escolha do vendedor que recebe o pedido de cotacao. Trocar refaz o rascunho (a saudacao muda). */
+export function SeletorContato({ contatos, valor, ocupado, onTrocar }: { contatos?: J[]; valor?: number | null; ocupado?: boolean; onTrocar: (id: number) => void }) {
+  if (!contatos || contatos.length < 2) return null;
+  return (
+    <label className="block text-[13px] text-[#344054]">
+      <span className="font-semibold">Enviar para</span>
+      <select className={`${campoCls} mt-1`} disabled={ocupado} value={valor ?? ""} onChange={(e) => onTrocar(Number(e.target.value))}>
+        {contatos.map((c) => <option key={c.id} value={c.id}>{[c.nome || "Sem nome", c.email || "sem e-mail"].join(" · ")}{c.principal ? " (principal)" : ""}</option>)}
+      </select>
+      <span className="mt-1 block text-[12px] text-[#667085]">Trocar o vendedor refaz o texto do e-mail.</span>
+    </label>
+  );
+}

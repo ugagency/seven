@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { ArrowLeft, ExternalLink, Mail, Search } from "lucide-react";
-import { ANDAMENTOS, Aviso, Botao, Campo, Cartao, Etiqueta, EtiquetaAba, Estado, Titulo, api, campoCls, fmtData, fmtDataHora, fmtNum, linkCoupa, td, textoPrazo, th, theadCls, tomAndamento, useAcao, useApi, useEu, type J } from "../../_lib";
+import { ANDAMENTOS, Aviso, SeletorContato, Botao, Campo, Cartao, Etiqueta, EtiquetaAba, Estado, Titulo, api, campoCls, fmtData, fmtDataHora, fmtNum, linkCoupa, td, textoPrazo, th, theadCls, tomAndamento, useAcao, useApi, useEu, type J } from "../../_lib";
 
 export default function Evento() {
   const { numero } = useParams<{ numero: string }>();
@@ -30,14 +30,15 @@ export default function Evento() {
     const atual = escolhidos(f);
     setMarcados({ ...marcados, [f.id]: atual.includes(item) ? atual.filter((x) => x !== item) : [...atual, item] });
   };
-  const preparar = (f: J) => acao.rodar(async () => {
+  const preparar = (f: J, contato_id?: number, ids?: number[]) => acao.rodar(async () => {
     setFeito("");
-    const r = await api(`/os/eventos/${encodeURIComponent(evento)}/solicitacoes`, { metodo: "POST", corpo: { fornecedor_id: f.id, item_ids: escolhidos(f) } });
-    setRasc({ ...r, fornecedor: f, item_ids: escolhidos(f) });
+    const item_ids = ids || escolhidos(f);
+    const r = await api(`/os/eventos/${encodeURIComponent(evento)}/solicitacoes`, { metodo: "POST", corpo: { fornecedor_id: f.id, item_ids, contato_id } });
+    setRasc({ ...r, fornecedor: f, item_ids });
   });
   const registrar = () => acao.rodar(async () => {
     const r = await api(`/os/eventos/${encodeURIComponent(evento)}/solicitacoes`, { metodo: "POST", corpo: {
-      fornecedor_id: rasc!.fornecedor.id, item_ids: rasc!.item_ids, assunto: rasc!.assunto, texto: rasc!.texto, registrar: true } });
+      fornecedor_id: rasc!.fornecedor.id, item_ids: rasc!.item_ids, contato_id: rasc!.contato_id, assunto: rasc!.assunto, texto: rasc!.texto, registrar: true } });
     if (!r.enviado) window.location.href = `mailto:${encodeURIComponent(r.para || "")}?subject=${encodeURIComponent(r.assunto)}&body=${encodeURIComponent(r.texto)}`;
     setFeito(r.enviado
       ? `E-mail enviado para ${rasc!.fornecedor.nome} (${r.para}) com ${rasc!.item_ids.length} item(ns). Você está em cópia; a resposta chega para você.`
@@ -123,6 +124,7 @@ export default function Evento() {
                   {rasc && rasc.fornecedor.id === f.id && (
                     <div className="mt-4 space-y-3 border-t border-[#F0F2F5] pt-4">
                       <p className="text-[13px] text-[#344054]">Itens: {rasc.item_ids.map((x: number) => nomeItem[x]).join("; ")}</p>
+                      <SeletorContato contatos={rasc.contatos} valor={rasc.contato_id} ocupado={acao.ocupado} onTrocar={(cid) => preparar(rasc.fornecedor, cid, rasc.item_ids)} />
                       <Campo rotulo="Assunto"><input className={campoCls} value={rasc.assunto} onChange={(e) => setRasc({ ...rasc, assunto: e.target.value })} /></Campo>
                       <Campo rotulo="Mensagem" dica="O envio é bloqueado se o texto tiver qualquer valor em reais ou preço de compra registrado."><textarea rows={14} className={`${campoCls} mono text-[13px]`} value={rasc.texto} onChange={(e) => setRasc({ ...rasc, texto: e.target.value })} /></Campo>
                       {!rasc.para && <Aviso tom="alerta">{rasc.envio_direto ? "Este fornecedor não tem e-mail cadastrado. Cadastre o e-mail para enviar." : "Este fornecedor não tem e-mail cadastrado. O programa de e-mail vai abrir sem destinatário."}</Aviso>}
