@@ -74,6 +74,7 @@ function LinhaLancamento({ item, colunas, aoSalvar }: { item: J; colunas: number
 
 function PainelDistribuicao({ selecionados, filtros, aoTerminar }: { selecionados: number[]; filtros: J; aoTerminar: () => void }) {
   const eq = useApi<J>("/os/equipe");
+  const dia = useApi<J>("/os/fila/equipe-do-dia");
   const acao = useAcao();
   const [para, setPara] = useState("");
   const [auto, setAuto] = useState(false);
@@ -81,14 +82,16 @@ function PainelDistribuicao({ selecionados, filtros, aoTerminar }: { selecionado
   const [redistribuir, setRedistribuir] = useState(false);
   const [res, setRes] = useState("");
   const equipe: J[] = eq.dados?.equipe || [];
+  const parar = () => acao.rodar(async () => { await api("/os/fila/equipe-do-dia", { metodo: "DELETE" }); setRes("Distribuição automática parada para hoje. Os itens novos ficam sem responsável."); dia.recarregar(); });
+  const abrirAuto = () => { if (!auto && !escolhidos.length && dia.dados?.pessoas?.length) setEscolhidos(dia.dados.pessoas.map((p: J) => p.user_id)); setAuto(!auto); };
   const manual = (uid: string | null) => acao.rodar(async () => {
     const r = await api("/os/fila/distribuir", { metodo: "POST", corpo: { item_ids: selecionados, user_id: uid } });
     setRes(`${r.distribuidos} item(ns) ${uid ? "atribuído(s)" : "sem responsável agora"}${r.sem_acesso_a_filial.length ? `; ${r.sem_acesso_a_filial.length} sem acesso à filial do item` : ""}.`); aoTerminar();
   });
   const automatico = () => acao.rodar(async () => {
-    const r = await api("/os/fila/distribuir-automatico", { metodo: "POST", corpo: { user_ids: escolhidos, conta: filtros.conta ? Number(filtros.conta) : null, aba: filtros.aba || null, redistribuir } });
-    setRes(`${r.distribuidos} item(ns) distribuídos: ${r.por_pessoa.map((x: J) => `${x.nome} ${x.itens}`).join(", ")}${r.sem_pessoa_com_acesso ? `; ${r.sem_pessoa_com_acesso} sem ninguém com acesso à filial` : ""}.`);
-    setAuto(false); aoTerminar();
+    const r = await api("/os/fila/distribuir-automatico", { metodo: "POST", corpo: { user_ids: escolhidos, conta: filtros.conta ? Number(filtros.conta) : null, aba: filtros.aba || null, redistribuir, manter_no_dia: true } });
+    setRes(`${r.distribuidos} item(ns) distribuídos: ${r.por_pessoa.map((x: J) => `${x.nome} ${x.itens}`).join(", ")}${r.sem_pessoa_com_acesso ? `; ${r.sem_pessoa_com_acesso} sem ninguém com acesso à filial` : ""}. Os itens que chegarem hoje seguem a mesma regra sozinhos.`);
+    setAuto(false); dia.recarregar(); aoTerminar();
   });
   return (
     <div className="mb-2 rounded-xl border border-[#B2DDD9] bg-[#F0FAF9] p-3 text-[14px]">
@@ -105,17 +108,24 @@ function PainelDistribuicao({ selecionados, filtros, aoTerminar }: { selecionado
             <Botao variante="texto" disabled={acao.ocupado} onClick={() => manual(null)}>Tirar responsável</Botao>
           </>
         ) : <span className="text-[#344054]">Marque itens na lista para atribuir a alguém, ou</span>}
-        <Botao onClick={() => setAuto(!auto)}>Distribuir automaticamente</Botao>
+        <Botao onClick={abrirAuto}>{dia.dados?.ativa ? "Mudar equipe do dia" : "Distribuir automaticamente"}</Botao>
       </div>
+      {dia.dados?.ativa && (
+        <div className="mt-2 text-[13px] text-[#344054]">
+          <span className="font-semibold">Equipe de hoje, distribuindo sozinha:</span>{" "}
+          {dia.dados.pessoas.map((p: J) => `${p.nome} (${p.itens_hoje} itens${p.marcas.length ? `: ${p.marcas.slice(0, 4).join(", ")}${p.marcas.length > 4 ? ` +${p.marcas.length - 4}` : ""}` : ""})`).join("; ")}.{" "}
+          <button className="font-semibold text-[#B42318] hover:underline" disabled={acao.ocupado} onClick={parar}>Parar por hoje</button>
+        </div>
+      )}
       {auto && (
         <div className="mt-3 border-t border-[#B2DDD9] pt-3">
-          <p className="text-[13px] text-[#344054]">Itens a cotar ainda não encerrados{filtros.aba ? ", da aba atual" : ""}{filtros.conta ? ", do CNPJ filtrado" : ""} são divididos em rodízio entre as pessoas marcadas, começando pelo prazo mais curto. Cada item só vai para quem tem acesso à filial dele.</p>
+          <p className="text-[13px] text-[#344054]">Os itens a cotar ainda não encerrados{filtros.aba ? ", da aba atual" : ""}{filtros.conta ? ", do CNPJ filtrado" : ""} são divididos por marca: no mesmo dia, toda a marca fica com a mesma pessoa (item sem marca fica junto com o seu evento). Marca nova do dia vai para quem está com menos itens hoje, evitando quem ficou com ela ontem. Cada item só vai para quem tem acesso à filial dele. As pessoas marcadas viram a equipe do dia: o que o robô capturar depois segue a mesma regra sozinho.</p>
           <div className="mt-2 flex flex-wrap gap-3">
             {equipe.map((p) => (
               <label key={p.user_id} className="flex items-center gap-2"><input type="checkbox" checked={escolhidos.includes(p.user_id)} onChange={() => setEscolhidos(escolhidos.includes(p.user_id) ? escolhidos.filter((x) => x !== p.user_id) : [...escolhidos, p.user_id])} /> {p.nome}</label>
             ))}
           </div>
-          <label className="mt-2 flex items-center gap-2 text-[13px]"><input type="checkbox" checked={redistribuir} onChange={(e) => setRedistribuir(e.target.checked)} /> Redistribuir também os que já têm responsável (ainda a cotar)</label>
+          <label className="mt-2 flex items-center gap-2 text-[13px]"><input type="checkbox" checked={redistribuir} onChange={(e) => setRedistribuir(e.target.checked)} /> Refazer a divisão também dos que já têm responsável (ainda a cotar), por exemplo se alguém faltou</label>
           <div className="mt-2"><Botao variante="primario" disabled={!escolhidos.length || acao.ocupado} onClick={automatico}>{acao.ocupado ? "Distribuindo..." : "Distribuir"}</Botao></div>
         </div>
       )}
