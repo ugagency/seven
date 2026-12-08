@@ -62,17 +62,166 @@ function Serie({ serie }: { serie: J[] }) {
   );
 }
 
-/** Modo TV: tela cheia para a parede da equipe, no formato do Power BI da Seven. Os slides passam sozinhos
- * (equipe no mês, o dia de hoje e um por cotador), os dados atualizam a cada minuto e os alertas seguem as metas do Admin. */
+/** Modo TV: tela cheia para a parede da equipe, nas cores da Seven. Desenhada em 1920x1080 e escalada para a tela.
+ * Os slides passam sozinhos a cada 15 s (equipe no mês, hoje e um por cotador), os dados atualizam a cada minuto
+ * e os alertas seguem as metas do Admin. */
+const TV = { fundo: "#ECEEF3", azul: "#21224E", azulMedio: "#5B67B8", azulClaro: "#9AA2D6", azulPalido: "#DFE2F4", trilho: "#EEF0F6", amarelo: "#F5C842", vermelho: "#F97066", texto: "#15162E", suave: "#5D637A", fraco: "#8A90A6" };
+const FONTE_TV = "'Plus Jakarta Sans', system-ui, sans-serif";
+const CORES_PESSOA = ["#21224E", "#5B67B8", "#B8862B", "#2E7D6B", "#9B4D8C", "#C2553D"];
+const iniciais = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase();
+const n0 = (v: any) => fmtNum(v ?? 0);
+const pct = (v: any) => (v != null ? `${fmtNum(v, 1)}%` : "–");
+const DIA_SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const dataCurta = (iso: string) => { const d = new Date(iso + "T12:00:00"); return String(d.getDate()); };
+
+function CartaoTV({ children, escuro, cor, style }: { children: React.ReactNode; escuro?: boolean; cor?: string; style?: React.CSSProperties }) {
+  return <div style={{ background: cor || (escuro ? TV.azul : "#fff"), color: escuro ? "#fff" : TV.texto, borderRadius: 32, padding: 30, minWidth: 0, overflow: "hidden", ...style }}>{children}</div>;
+}
+const TituloCartao = ({ t, sub, claro }: { t: string; sub?: string; claro?: boolean }) => (
+  <div><div style={{ fontSize: 22, fontWeight: 600 }}>{t}</div>{sub && <div style={{ fontSize: 15, color: claro ? "#AEB3CC" : TV.suave, marginTop: 4 }}>{sub}</div>}</div>
+);
+const NumeroGrande = ({ v, rotulo }: { v: string; rotulo: string }) => (
+  <div><div style={{ fontSize: 76, letterSpacing: -2, lineHeight: 1 }}>{v}</div><div style={{ fontSize: 17, color: TV.suave, marginTop: 6 }}>{rotulo}</div></div>
+);
+
+function BarraProporcao({ partes }: { partes: { rotulo: string; valor: number; estilo: "cheio" | "listra" | "amarelo" | "contorno" }[] }) {
+  const total = partes.reduce((a, p) => a + p.valor, 0) || 1;
+  return (
+    <div style={{ display: "flex", gap: 10, alignItems: "flex-end", marginTop: 22 }}>
+      {partes.filter((p) => p.valor > 0).map((p) => {
+        const w = Math.max(7, (100 * p.valor) / total);
+        const base: React.CSSProperties = { borderRadius: 999, height: 48, display: "flex", alignItems: "center", padding: "0 16px", fontSize: 17, fontWeight: 700, boxSizing: "border-box", whiteSpace: "nowrap" };
+        const est: React.CSSProperties = p.estilo === "cheio" ? { background: TV.azul, color: "#fff" } : p.estilo === "amarelo" ? { background: TV.amarelo } : p.estilo === "contorno" ? { border: `2px solid ${TV.texto}` } : { background: "repeating-linear-gradient(135deg, #D5D9E6 0 2px, #F6F7FB 2px 10px)" };
+        return (
+          <div key={p.rotulo} style={{ width: `${w}%`, minWidth: 0 }}>
+            <div style={{ fontSize: 15, color: TV.suave, marginBottom: 8, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.rotulo}</div>
+            <div style={{ ...base, ...est }}>{Math.round((100 * p.valor) / total)}%</div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Medidor({ valor, meta }: { valor: number | null; meta?: number | null }) {
+  const L = Math.PI * 120;
+  const v = Math.max(0, Math.min(100, valor || 0));
+  const ang = Math.PI - (Math.PI * (meta || 0)) / 100;
+  const p = (r: number) => [150 + r * Math.cos(ang), 150 - r * Math.sin(ang)];
+  return (
+    <div style={{ position: "relative", width: 300, height: 170, margin: "auto auto 0" }}>
+      <svg width="300" height="170" viewBox="0 0 300 170" role="img" aria-label={`${pct(valor)} apresentado`}>
+        <path d="M 30 150 A 120 120 0 0 1 270 150" fill="none" stroke={TV.trilho} strokeWidth="30" strokeLinecap="round" />
+        {v > 0 && <path d="M 30 150 A 120 120 0 0 1 270 150" fill="none" stroke={TV.azul} strokeWidth="30" strokeLinecap="round" strokeDasharray={`${(L * v) / 100} ${L}`} />}
+        {meta != null && <line x1={p(100)[0]} y1={p(100)[1]} x2={p(142)[0]} y2={p(142)[1]} stroke={TV.amarelo} strokeWidth="5" strokeLinecap="round" />}
+      </svg>
+      <div style={{ position: "absolute", left: 0, right: 0, bottom: 4, textAlign: "center" }}>
+        <div style={{ fontSize: 52, fontWeight: 700, letterSpacing: -1, lineHeight: 1 }}>{pct(valor)}</div>
+        {meta != null && <div style={{ fontSize: 15, color: TV.suave, marginTop: 4 }}>meta {fmtNum(meta)}%</div>}
+      </div>
+    </div>
+  );
+}
+
+function Anel({ feito, meta, rotulo, tam = 200, cor = TV.amarelo }: { feito: number; meta: number | null; rotulo: string; tam?: number; cor?: string }) {
+  const r = tam / 2 - 18, c = 2 * Math.PI * r;
+  const f = meta ? Math.min(1, feito / meta) : 0;
+  return (
+    <div style={{ position: "relative", width: tam, height: tam }}>
+      <svg width={tam} height={tam} viewBox={`0 0 ${tam} ${tam}`} role="img" aria-label={`${feito} de ${meta ?? "sem meta"} ${rotulo}`}>
+        <circle cx={tam / 2} cy={tam / 2} r={r} fill="none" stroke={TV.trilho} strokeWidth="22" />
+        {f > 0 && <circle cx={tam / 2} cy={tam / 2} r={r} fill="none" stroke={cor} strokeWidth="22" strokeLinecap="round" strokeDasharray={`${c * f} ${c}`} transform={`rotate(-90 ${tam / 2} ${tam / 2})`} />}
+      </svg>
+      <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+        <div style={{ fontSize: tam / 4.2, fontWeight: 700, lineHeight: 1 }}>{n0(feito)}{meta != null && <span style={{ color: TV.fraco, fontWeight: 500 }}>/{fmtNum(meta)}</span>}</div>
+        <div style={{ fontSize: 15, color: TV.suave, marginTop: 6 }}>{rotulo}</div>
+      </div>
+    </div>
+  );
+}
+
+function BarrasStatus({ itens }: { itens: J[] }) {
+  const max = Math.max(1, ...itens.map((x) => x.linhas ?? x.n));
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+      {itens.slice(0, 8).map((x) => {
+        const nome = x.status ?? x.motivo, v = x.linhas ?? x.n;
+        const cor = nome === "Preço apresentado ao cliente" ? TV.azul : nome === "Ainda não cotado" ? TV.azulPalido : nome === "Fornecedor não respondeu a tempo" ? TV.amarelo : nome === "Fornecedor não respondeu" ? TV.azulClaro : TV.texto;
+        return (
+          <div key={nome} style={{ display: "grid", gridTemplateColumns: "340px 1fr 70px", gap: 16, alignItems: "center", fontSize: 15 }}>
+            <span style={{ textAlign: "right", color: "#2E3146", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{nome}</span>
+            <div style={{ height: 16, borderRadius: 999, background: TV.trilho }}><div style={{ height: 16, borderRadius: 999, width: `${Math.max(1, (100 * v) / max)}%`, background: cor }} /></div>
+            <span style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{n0(v)}</span>
+          </div>
+        );
+      })}
+      {!itens.length && <div style={{ fontSize: 17, color: TV.suave }}>Nada no período.</div>}
+    </div>
+  );
+}
+
+function ColunasDias({ serie, media, hojeIso }: { serie: J[]; media: number | null; hojeIso: string }) {
+  const max = Math.max(1, media || 0, ...serie.map((x) => x.n)) * 1.1;
+  const alt = 170;
+  return (
+    <div style={{ position: "relative", flex: 1, marginTop: 18, display: "flex", alignItems: "flex-end", gap: 10, paddingBottom: 28 }}>
+      {media != null && media > 0 && <div style={{ position: "absolute", left: 0, right: 0, bottom: 28 + (alt * media) / max, borderTop: `2px dashed ${TV.azulClaro}` }} />}
+      {serie.map((x) => {
+        const hoje = x.dia === hojeIso;
+        return (
+          <div key={x.dia} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", position: "relative" }}>
+            {hoje && <div style={{ position: "absolute", top: -36 - (alt * x.n) / max + alt, background: TV.texto, color: "#fff", borderRadius: 999, padding: "4px 12px", fontSize: 15, fontWeight: 700 }}>{x.n}</div>}
+            <div style={{ width: "100%", maxWidth: 46, borderRadius: 999, height: Math.max(8, (alt * x.n) / max), background: hoje ? TV.azul : media != null && x.n >= media ? TV.azulClaro : "#D3D7EE" }} />
+            <div style={{ position: "absolute", bottom: -28, fontSize: 13, color: TV.fraco }}>{dataCurta(x.dia)}</div>
+          </div>
+        );
+      })}
+      {!serie.length && <div style={{ fontSize: 17, color: TV.suave }}>Nenhum dia útil no mês ainda.</div>}
+    </div>
+  );
+}
+
+function GraficoHoras({ horas, horaAgora }: { horas: J[]; horaAgora: number }) {
+  const W = 840, H = 190, base = 165;
+  const x = (i: number) => 30 + (i * (W - 60)) / (horas.length - 1 || 1);
+  const ate = horas.filter((h) => h.h <= horaAgora);
+  const maxC = Math.max(5, ...horas.map((h) => h.capturados));
+  let acc = 0;
+  const acum = ate.map((h) => (acc += h.apresentadas));
+  const maxA = Math.max(5, acc);
+  const topo = ate.length ? "M " + ate.map((h, i) => `${x(i)} ${base - (h.capturados / maxC) * 150}`).join(" L ") : "";
+  const area = ate.length ? `${topo} L ${x(ate.length - 1)} ${base} L ${x(0)} ${base} Z` : "";
+  const linha = acum.length ? "M " + acum.map((v, i) => `${x(i)} ${base - (v / maxA) * 150}`).join(" L ") : "";
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label="Capturados por hora e apresentadas acumuladas hoje" style={{ marginTop: 12, maxWidth: "100%" }}>
+      {area && <path d={area} fill={TV.azulPalido} />}
+      {topo && <path d={topo} fill="none" stroke={TV.azulMedio} strokeWidth="3" />}
+      {linha && <path d={linha} fill="none" stroke={TV.texto} strokeWidth="3" strokeLinecap="round" />}
+      {acum.length > 0 && <circle cx={x(acum.length - 1)} cy={base - (acc / maxA) * 150} r="7" fill={TV.texto} />}
+      {acum.length > 0 && <text x={x(acum.length - 1) + 12} y={base - (acc / maxA) * 150 - 10} fontSize="16" fontWeight="700" fill={TV.texto}>{acc}</text>}
+      {horas.map((h, i) => <text key={h.h} x={x(i)} y={186} fontSize="14" fill={TV.fraco} textAnchor="middle">{h.h}h</text>)}
+    </svg>
+  );
+}
+
 function ModoTV({ conta, onSair }: { conta: string; onSair: () => void }) {
   const { dados: d, erro, recarregar } = useApi<J>("/os/painel/tv", { conta });
   const [slide, setSlide] = useState(0);
   const [pausado, setPausado] = useState(false);
   const [agora, setAgora] = useState(new Date());
+  const [tela, setTela] = useState({ escala: 1, x: 0, y: 0 });
   const pessoas: J[] = d?.pessoas || [];
   const total = 2 + pessoas.length;
   useEffect(() => { const t = setInterval(recarregar, 60000); return () => clearInterval(t); }, [recarregar]);
   useEffect(() => { const t = setInterval(() => setAgora(new Date()), 15000); return () => clearInterval(t); }, []);
+  useEffect(() => {
+    const ajusta = () => {
+      const e = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+      setTela({ escala: e, x: (window.innerWidth - 1920 * e) / 2, y: (window.innerHeight - 1080 * e) / 2 });
+    };
+    ajusta(); window.addEventListener("resize", ajusta);
+    return () => window.removeEventListener("resize", ajusta);
+  }, []);
   useEffect(() => {
     if (pausado) return;
     const t = setInterval(() => setSlide((s) => (s + 1) % total), 15000);
@@ -90,113 +239,263 @@ function ModoTV({ conta, onSair }: { conta: string; onSair: () => void }) {
     return () => { window.removeEventListener("keydown", k); if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); };
   }, [onSair, total]);
   const s = slide % Math.max(total, 1);
+  const m: J = d?.mes || {}, h: J = d?.hoje || {}, metas: J = d?.metas || {};
+  const hojeIso = (d?.agora || "").slice(0, 10);
+  const horaAgora = d?.agora ? Number(d.agora.slice(11, 13)) : 0;
   const hora = (v?: string) => (v ? new Date(v).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "–");
-  const Num = ({ rotulo, v, cor, sub }: { rotulo: string; v: string; cor?: string; sub?: string }) => (
-    <div className="rounded-2xl bg-white/[0.06] p-6">
-      <div className="text-[17px] font-medium uppercase tracking-wide text-white/60">{rotulo}</div>
-      <div className="mt-3 text-[72px] font-semibold leading-none tabular-nums" style={{ color: cor || "#fff" }}>{v}</div>
-      {sub && <div className="mt-3 text-[17px] text-white/60">{sub}</div>}
-    </div>
-  );
-  const Medidor = ({ pct }: { pct: number | null }) => (
-    <div className="rounded-2xl bg-white/[0.06] p-6">
-      <div className="text-[17px] font-medium uppercase tracking-wide text-white/60">Apresentado ao cliente</div>
-      <div className="mt-3 text-[72px] font-semibold leading-none tabular-nums text-[#5FE0D4]">{pct != null ? `${fmtNum(pct, 1)}%` : "–"}</div>
-      <div className="mt-4 h-4 overflow-hidden rounded-full bg-white/15"><div className="h-full bg-[#00A99D]" style={{ width: `${Math.min(100, pct || 0)}%` }} /></div>
-      {d?.metas?.pct_apresentado_min != null && <div className="mt-2 text-[15px] text-white/60">meta {d.metas.pct_apresentado_min}%</div>}
-    </div>
-  );
-  const Barras = ({ itens }: { itens: J[] }) => {
-    const max = Math.max(1, ...itens.map((x) => x.linhas));
-    return (
-      <div className="rounded-2xl bg-white/[0.06] p-6">
-        <div className="mb-4 text-[17px] font-medium uppercase tracking-wide text-white/60">Linhas por status no mês</div>
-        {itens.length ? itens.map((x) => (
-          <div key={x.status} className="mb-3 grid grid-cols-[minmax(0,320px)_1fr_80px] items-center gap-4 text-[20px]">
-            <span className="truncate text-right">{x.status}</span>
-            <div className="h-5 rounded bg-white/10"><div className="h-full rounded" style={{ width: `${(100 * x.linhas) / max}%`, background: x.status === "Preço apresentado ao cliente" ? "#00A99D" : x.status === "Ainda não cotado" ? "#98A2B3" : "#E0A33A" }} /></div>
-            <span className="font-semibold tabular-nums">{fmtNum(x.linhas)}</span>
-          </div>
-        )) : <div className="text-[20px] text-white/50">Nenhum item com prazo neste mês.</div>}
-      </div>
-    );
-  };
-  const titulos = ["Equipe no mês", "Hoje", ...pessoas.map((p) => p.nome)];
-  const m = d?.mes, h = d?.hoje;
+  const proximo = s + 1 < total ? (s + 1 === 1 ? "Hoje" : pessoas[s - 1]?.nome) : "Equipe no mês";
+  const corPessoa = (i: number) => CORES_PESSOA[i % CORES_PESSOA.length];
+  const statusLinhas = (m.status || []) as J[];
+  const soma = (f: (x: J) => boolean) => statusLinhas.filter(f).reduce((a, x) => a + x.linhas, 0);
+  const APR = "Preço apresentado ao cliente", NAO = "Ainda não cotado", FNR = "Fornecedor não respondeu", FNT = "Fornecedor não respondeu a tempo";
+  const metaPessoa = metas.apresentadas_dia_pessoa_min ?? null;
+  const metaEquipe = metas.apresentadas_hoje_min ?? null;
+  const nomeMesAtual = m.mes ? NOME_MES[Number(m.mes.slice(5)) - 1] : "";
+  const dataHoje = d?.agora ? new Date(d.agora).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }) : "";
+  const abas = [{ i: 0, t: "Equipe no mês" }, { i: 1, t: "Hoje" }, { i: 2, t: "Cotadores" }];
+  const abaAtiva = s >= 2 ? 2 : s;
   return (
-    <div className="fixed inset-0 z-50 overflow-auto bg-[#0B1A2A] p-10 text-white">
-      <div className="mb-6 flex items-baseline justify-between gap-6">
-        <div className="text-[30px] font-semibold">Seven OS <span className="text-white/50">· {titulos[s] || "carregando"}</span></div>
-        <div className="text-right">
-          <div className="text-[38px] font-semibold tabular-nums">{agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</div>
-          <div className="text-[14px] text-white/50">{pausado ? "pausado (espaço continua)" : "passa sozinho a cada 15 s"} · setas trocam · <button onClick={onSair} className="underline">sair (Esc)</button></div>
-        </div>
-      </div>
-      {erro && <div className="mb-6 rounded-xl bg-[#B42318] px-5 py-3 text-[20px]">{erro}</div>}
-      {!!d?.alertas?.length && (
-        <div className="mb-6 flex flex-wrap gap-3">
-          {d.alertas.map((a: J, i: number) => <div key={i} className={`rounded-xl px-5 py-3 text-[20px] font-semibold ${a.grave ? "bg-[#B42318]" : "bg-[#B54708]"}`}>{a.texto}</div>)}
-        </div>
-      )}
-      {d && s === 0 && m && (
-        <div className="space-y-6">
-          <div className="grid gap-6 lg:grid-cols-4">
-            <Num rotulo="Linhas a trabalhar" v={fmtNum(m.linhas)} sub={nomeMes(m.mes)} />
-            <Num rotulo="Apresentadas ao cliente" v={fmtNum(m.apresentadas)} cor="#5FE0D4" sub={m.media_dia != null ? `${fmtNum(m.media_dia, 2)} por dia útil` : undefined} />
-            <Medidor pct={m.pct_apresentado} />
-            {m.total_orcado != null ? <Num rotulo="Total orçado" v={fmtReais(m.total_orcado)} sub="venda das apresentadas" /> : <Num rotulo="Dias úteis no mês" v={String(m.dias_uteis)} />}
+    <div style={{ position: "fixed", inset: 0, zIndex: 50, background: TV.fundo, overflow: "hidden" }}>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" />
+      <div style={{ width: 1920, height: 1080, transform: `scale(${tela.escala})`, transformOrigin: "top left", position: "absolute", left: tela.x, top: tela.y, boxSizing: "border-box", padding: "40px 48px", fontFamily: FONTE_TV, color: TV.texto, display: "flex", flexDirection: "column", gap: 22 }}>
+        <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: 72 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+            <div style={{ background: "#fff", borderRadius: 999, height: 64, padding: "0 28px", display: "flex", alignItems: "center" }}><img src="/os/logo-seven.png" alt="Seven Suprimentos Industriais" style={{ height: 40, display: "block" }} /></div>
+            <div style={{ background: "#fff", borderRadius: 999, height: 64, padding: "0 24px", display: "flex", alignItems: "center", fontSize: 20, fontWeight: 600 }}>Seven OS · Vale</div>
           </div>
-          <Barras itens={m.status || []} />
-        </div>
-      )}
-      {d && s === 1 && h && (
-        <div className="space-y-6">
-          <div className="grid gap-6 lg:grid-cols-4">
-            <Num rotulo="Capturados hoje" v={fmtNum(h.capturados)} sub={`última captura às ${hora(h.ultima_captura)}`} />
-            <Num rotulo="Apresentadas hoje" v={fmtNum(h.apresentadas)} cor="#5FE0D4" />
-            <Num rotulo="Encerram hoje" v={fmtNum(h.encerra_hoje)} cor={h.encerra_hoje ? "#FDA29B" : undefined} sub="ainda a cotar" />
-            <Num rotulo="Sem responsável" v={fmtNum(h.sem_responsavel)} cor={h.sem_responsavel ? "#FEC84B" : undefined} sub="a cotar" />
-          </div>
-          <div className="rounded-2xl bg-white/[0.06] p-6">
-            <div className="mb-3 text-[17px] font-medium uppercase tracking-wide text-white/60">Cotadores</div>
-            <table className="w-full text-[22px]">
-              <thead className="text-left text-[15px] uppercase tracking-wide text-white/50"><tr>
-                <th className="py-2">Pessoa</th><th className="text-right">Apresentadas hoje</th><th className="text-right">Em aberto</th><th className="text-right">Encerram hoje</th><th className="text-right">Apresentadas no mês</th><th className="text-right">% apresentado</th>
-              </tr></thead>
-              <tbody>{pessoas.map((p) => (
-                <tr key={p.user_id} className="border-t border-white/10">
-                  <td className="py-2.5">{p.nome}</td><td className="text-right font-semibold tabular-nums text-[#5FE0D4]">{fmtNum(p.apresentadas_hoje)}</td>
-                  <td className="text-right tabular-nums">{fmtNum(p.abertos)}</td><td className={`text-right tabular-nums ${p.encerra_hoje ? "text-[#FDA29B]" : ""}`}>{fmtNum(p.encerra_hoje)}</td>
-                  <td className="text-right tabular-nums">{fmtNum(p.apresentadas)}</td><td className="text-right tabular-nums">{p.pct_apresentado != null ? `${fmtNum(p.pct_apresentado, 1)}%` : "–"}</td>
-                </tr>
-              ))}{!pessoas.length && <tr><td className="py-3 text-white/50" colSpan={6}>Nenhum item atribuído ainda: distribua na fila para ver cada cotador.</td></tr>}</tbody>
-            </table>
-          </div>
-        </div>
-      )}
-      {d && s >= 2 && pessoas[s - 2] && (() => {
-        const p = pessoas[s - 2];
-        return (
-          <div className="space-y-6">
-            <div className="grid gap-6 lg:grid-cols-4">
-              <Num rotulo="Linhas a trabalhar no mês" v={fmtNum(p.linhas)} />
-              <Num rotulo="Apresentadas no mês" v={fmtNum(p.apresentadas)} cor="#5FE0D4" sub={p.media_dia != null ? `${fmtNum(p.media_dia, 2)} por dia útil` : undefined} />
-              <Medidor pct={p.pct_apresentado} />
-              <Num rotulo="Declinadas no mês" v={fmtNum(p.declinadas)} cor="#FEC84B" />
+          <nav style={{ background: "#fff", borderRadius: 999, padding: 8, display: "flex", gap: 6, fontSize: 20, fontWeight: 600 }}>
+            {abas.map((a) => <button key={a.i} onClick={() => setSlide(a.i)} style={{ border: 0, cursor: "pointer", font: "inherit", borderRadius: 999, padding: "14px 28px", background: abaAtiva === a.i ? TV.texto : "transparent", color: abaAtiva === a.i ? "#fff" : TV.suave }}>{a.t}</button>)}
+          </nav>
+          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+            <div style={{ background: "#fff", borderRadius: 999, height: 64, padding: "0 24px", display: "flex", alignItems: "center", gap: 12, fontSize: 18, color: TV.suave }}>
+              <span style={{ display: "flex", gap: 6 }}>{Array.from({ length: total }, (_, i) => <span key={i} style={{ width: i === s ? 34 : 10, height: 10, borderRadius: 999, background: i === s ? TV.azul : "#C9CDDB" }} />)}</span>
+              {pausado ? "pausado" : `próximo: ${proximo || ""}`}
             </div>
-            <div className="grid gap-6 lg:grid-cols-4">
-              <Num rotulo="Apresentadas hoje" v={fmtNum(p.apresentadas_hoje)} cor="#5FE0D4" />
-              <Num rotulo="Declinadas hoje" v={fmtNum(p.declinadas_hoje)} />
-              <Num rotulo="Em aberto" v={fmtNum(p.abertos)} />
-              <Num rotulo="Encerram hoje" v={fmtNum(p.encerra_hoje)} cor={p.encerra_hoje ? "#FDA29B" : undefined} />
-            </div>
-            {!!p.marcas_hoje.length && <div className="rounded-2xl bg-white/[0.06] p-6 text-[22px]"><span className="text-[17px] uppercase tracking-wide text-white/60">Marcas de hoje: </span>{p.marcas_hoje.join(", ")}</div>}
+            <button onClick={onSair} title="Sair (Esc)" style={{ border: 0, cursor: "pointer", background: TV.texto, color: "#fff", borderRadius: 999, height: 64, padding: "0 28px", fontSize: 30, fontWeight: 700, fontFamily: FONTE_TV, fontVariantNumeric: "tabular-nums" }}>{agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</button>
           </div>
-        );
-      })()}
-      {!d && !erro && <div className="text-[24px] text-white/60">Carregando...</div>}
-      <div className="mt-8 flex justify-center gap-2">
-        {titulos.map((t, i) => <button key={i} aria-label={t} onClick={() => setSlide(i)} className={`h-2.5 rounded-full ${i === s ? "w-10 bg-[#00A99D]" : "w-2.5 bg-white/30"}`} />)}
+        </header>
+
+        {erro && <div style={{ background: "#B42318", color: "#fff", borderRadius: 20, padding: "14px 22px", fontSize: 20 }}>{erro}</div>}
+        {!!d?.alertas?.length && s !== 0 && (
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+            {d.alertas.slice(0, 4).map((a: J, i: number) => <div key={i} style={{ background: a.grave ? TV.vermelho : TV.amarelo, color: a.grave ? "#fff" : TV.texto, borderRadius: 999, padding: "10px 22px", fontSize: 18, fontWeight: 700 }}>{a.texto}</div>)}
+          </div>
+        )}
+        {!d && !erro && <div style={{ fontSize: 24, color: TV.suave }}>Carregando...</div>}
+
+        {d && s === 0 && (
+          <>
+            <section style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 40 }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <h1 style={{ margin: 0, fontSize: 60, fontWeight: 500, letterSpacing: -1.5 }}>Desempenho Vale, <span style={{ color: TV.fraco }}>{nomeMesAtual}</span></h1>
+                <BarraProporcao partes={[
+                  { rotulo: "Apresentado", valor: soma((x) => x.status === APR), estilo: "cheio" },
+                  { rotulo: "Fornecedor não respondeu", valor: soma((x) => x.status === FNR), estilo: "listra" },
+                  { rotulo: "Não respondeu a tempo", valor: soma((x) => x.status === FNT), estilo: "amarelo" },
+                  { rotulo: "Outros declínios", valor: soma((x) => ![APR, NAO, FNR, FNT].includes(x.status)), estilo: "contorno" },
+                  { rotulo: "Ainda não cotado", valor: soma((x) => x.status === NAO), estilo: "listra" },
+                ]} />
+              </div>
+              <div style={{ display: "flex", gap: 44 }}>
+                <NumeroGrande v={n0(m.linhas)} rotulo="linhas a trabalhar" />
+                <NumeroGrande v={n0(m.apresentadas)} rotulo="apresentadas ao cliente" />
+                <NumeroGrande v={m.media_dia != null ? fmtNum(m.media_dia, 2) : "–"} rotulo={`por dia útil (${m.dias_uteis || 0} dias)`} />
+              </div>
+            </section>
+            <section style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 22, height: 350 }}>
+              <CartaoTV style={{ display: "flex", flexDirection: "column" }}><TituloCartao t="Apresentado ao cliente" sub="linhas apresentadas sobre linhas a trabalhar" /><Medidor valor={m.pct_apresentado} meta={metas.pct_apresentado_min} /></CartaoTV>
+              <CartaoTV style={{ gridColumn: "span 2", display: "flex", flexDirection: "column" }}>
+                <TituloCartao t="Apresentadas por dia útil" sub={m.media_dia != null ? `pelo dia do envio ao Coupa · linha tracejada: média de ${fmtNum(m.media_dia, 2)}` : "pelo dia do envio ao Coupa"} />
+                <ColunasDias serie={m.serie_dias || []} media={m.media_dia} hojeIso={hojeIso} />
+              </CartaoTV>
+              <div style={{ display: "flex", flexDirection: "column", gap: 22, minWidth: 0 }}>
+                {m.total_orcado != null ? (
+                  <CartaoTV escuro style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 18, fontWeight: 600 }}><span>Total orçado</span><span style={{ opacity: 0.75 }}>{nomeMesAtual}</span></div>
+                    <div style={{ fontSize: 36, fontWeight: 600, letterSpacing: -1 }}>{fmtReais(m.total_orcado)}</div>
+                    <div style={{ fontSize: 15, opacity: 0.75 }}>venda das linhas apresentadas</div>
+                  </CartaoTV>
+                ) : (
+                  <CartaoTV escuro style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-between" }}><div style={{ fontSize: 18, fontWeight: 600 }}>Dias úteis no mês</div><div style={{ fontSize: 64 }}>{m.dias_uteis || 0}</div></CartaoTV>
+                )}
+                <CartaoTV style={{ padding: "24px 30px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div><div style={{ fontSize: 16, color: TV.suave }}>Ganhas com pedido</div><div style={{ fontSize: 40, fontWeight: 600 }}>{n0(m.ganhas)}</div></div>
+                  <div style={{ background: TV.azulPalido, color: TV.azul, borderRadius: 999, padding: "8px 16px", fontSize: 16, fontWeight: 700 }}>{m.apresentadas ? `${fmtNum((100 * (m.ganhas || 0)) / m.apresentadas, 1)}% das apresentadas` : "–"}</div>
+                </CartaoTV>
+              </div>
+            </section>
+            <section style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 22, flex: 1, minHeight: 0 }}>
+              <CartaoTV style={{ gridColumn: "span 2" }}><div style={{ marginBottom: 18 }}><TituloCartao t="Linhas por status no mês" /></div><BarrasStatus itens={statusLinhas} /></CartaoTV>
+              <CartaoTV>
+                <div style={{ marginBottom: 10 }}><TituloCartao t="Cotadores no mês" /></div>
+                {pessoas.slice(0, 4).map((p, i) => (
+                  <div key={p.user_id} style={{ display: "flex", alignItems: "center", gap: 14, padding: "12px 0", borderBottom: `1px solid ${TV.trilho}` }}>
+                    <div style={{ width: 50, height: 50, borderRadius: "50%", background: corPessoa(i), color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 18 }}>{iniciais(p.nome)}</div>
+                    <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 19, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.nome}</div><div style={{ fontSize: 15, color: TV.suave }}>{n0(p.apresentadas)} apresentadas · {p.media_dia != null ? fmtNum(p.media_dia, 1) : "–"}/dia</div></div>
+                    <div style={{ fontSize: 26, fontWeight: 700 }}>{pct(p.pct_apresentado)}</div>
+                  </div>
+                ))}
+                {!pessoas.length && <div style={{ fontSize: 17, color: TV.suave }}>Distribua os itens na fila para ver cada cotador.</div>}
+              </CartaoTV>
+              <CartaoTV escuro>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><TituloCartao t="Alertas" claro /><div style={{ fontSize: 40 }}>{d.alertas?.length || 0}</div></div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 14 }}>
+                  {(d.alertas || []).slice(0, 4).map((a: J, i: number) => (
+                    <div key={i} style={{ display: "flex", gap: 14, alignItems: "center", background: "rgba(255,255,255,.08)", borderRadius: 20, padding: "12px 16px" }}>
+                      <span style={{ width: 14, height: 14, borderRadius: "50%", background: a.grave ? TV.vermelho : TV.amarelo, flex: "none" }} />
+                      <div style={{ fontSize: 17, fontWeight: 600 }}>{a.texto}</div>
+                    </div>
+                  ))}
+                  {!d.alertas?.length && <div style={{ fontSize: 17, color: "#AEB3CC" }}>Tudo dentro das metas.</div>}
+                </div>
+              </CartaoTV>
+            </section>
+          </>
+        )}
+
+        {d && s === 1 && (
+          <>
+            <section style={{ display: "flex", justifyContent: "space-between", alignItems: "center", height: 80 }}>
+              <h1 style={{ margin: 0, fontSize: 60, fontWeight: 500, letterSpacing: -1.5 }}>Hoje, <span style={{ color: TV.fraco }}>{dataHoje}</span></h1>
+            </section>
+            <section style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 22, height: 190 }}>
+              {[
+                { t: "Capturados hoje", v: h.capturados, tag: `última ${hora(h.ultima_captura)}`, tagSt: { color: TV.suave, fontWeight: 500 } },
+                { t: "Apresentadas hoje", v: h.apresentadas, cor: TV.amarelo, tag: metaEquipe != null ? `meta ${fmtNum(metaEquipe)}` : undefined, tagSt: { background: TV.texto, color: "#fff", borderRadius: 999, padding: "4px 12px" } },
+                { t: "Encerram hoje", v: h.encerra_hoje, numCor: h.encerra_hoje ? "#B42318" : undefined, tag: "a cotar", tagSt: { background: "#FEE4E2", color: "#B42318", borderRadius: 999, padding: "4px 12px" } },
+                { t: "Sem responsável", v: h.sem_responsavel, tag: "distribuir", tagSt: { background: "#FEF0C7", color: "#93370D", borderRadius: 999, padding: "4px 12px" } },
+              ].map((c) => (
+                <CartaoTV key={c.t} cor={c.cor} style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "28px 30px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 20, fontWeight: 600 }}><span>{c.t}</span>{c.tag && <span style={{ fontSize: 15, ...c.tagSt }}>{c.tag}</span>}</div>
+                  <div style={{ fontSize: 72, letterSpacing: -2, lineHeight: 1, color: c.numCor }}>{n0(c.v)}</div>
+                </CartaoTV>
+              ))}
+            </section>
+            <section style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 22, height: 300 }}>
+              <CartaoTV style={{ gridColumn: "span 2", padding: "28px 30px 20px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <TituloCartao t="Ao longo do dia" />
+                  <div style={{ display: "flex", gap: 22, fontSize: 15, color: TV.suave }}><span style={{ display: "flex", alignItems: "center", gap: 8 }}><span style={{ width: 14, height: 14, borderRadius: 4, background: TV.azulPalido, border: `2px solid ${TV.azulMedio}` }} />capturados por hora</span><span style={{ display: "flex", alignItems: "center", gap: 8 }}><span style={{ width: 14, height: 4, borderRadius: 2, background: TV.texto }} />apresentadas no dia</span></div>
+                </div>
+                <GraficoHoras horas={h.por_hora || []} horaAgora={horaAgora} />
+              </CartaoTV>
+              <CartaoTV style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+                <div style={{ alignSelf: "stretch" }}><TituloCartao t="Meta do dia" sub={metaEquipe == null ? "defina em Admin, metas do modo TV" : undefined} /></div>
+                <div style={{ marginTop: 10 }}><Anel feito={h.apresentadas || 0} meta={metaEquipe} rotulo="apresentadas" tam={190} /></div>
+              </CartaoTV>
+              <CartaoTV escuro>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><TituloCartao t="Marcas de hoje" claro /><div style={{ fontSize: 15, color: "#AEB3CC" }}>uma pessoa por marca</div></div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 16 }}>
+                  {pessoas.flatMap((p, i) => (p.marcas_hoje || []).map((mm: J) => ({ ...mm, nome: p.nome, i }))).sort((a: J, b: J) => b.n - a.n).slice(0, 4).map((mm: J) => (
+                    <div key={mm.marca} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "rgba(255,255,255,.08)", borderRadius: 18, padding: "8px 14px" }}>
+                      <span style={{ fontSize: 18, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{mm.marca} <span style={{ color: "#AEB3CC", fontWeight: 500 }}>· {mm.n}</span></span>
+                      <span style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 15, color: "#D2D5E6" }}>{mm.nome}<span style={{ width: 30, height: 30, borderRadius: "50%", background: corPessoa(mm.i), border: "2px solid #fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, color: "#fff" }}>{iniciais(mm.nome)}</span></span>
+                    </div>
+                  ))}
+                  {!pessoas.some((p) => p.marcas_hoje?.length) && <div style={{ fontSize: 17, color: "#AEB3CC" }}>A divisão por marca de hoje ainda não foi feita.</div>}
+                </div>
+              </CartaoTV>
+            </section>
+            <CartaoTV style={{ flex: 1, minHeight: 0, padding: "24px 30px" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 19 }}>
+                <thead><tr style={{ color: TV.suave, fontSize: 15, textAlign: "left" }}>
+                  {["Cotador", "Apresentadas hoje", "Declinadas hoje", "Em aberto", "Encerram hoje", "Apresentado no mês"].map((t, i) => <th key={t} style={{ padding: "0 0 10px", fontWeight: 500, textAlign: i ? "right" : "left" }}>{t}</th>)}
+                </tr></thead>
+                <tbody>
+                  {pessoas.slice(0, 4).map((p, i) => (
+                    <tr key={p.user_id} style={{ background: i % 2 ? "#fff" : "#F6F7FB" }}>
+                      <td style={{ padding: "10px 12px", borderRadius: "16px 0 0 16px" }}><span style={{ display: "inline-flex", alignItems: "center", gap: 12, fontWeight: 600 }}><span style={{ width: 40, height: 40, borderRadius: "50%", background: corPessoa(i), color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 700 }}>{iniciais(p.nome)}</span>{p.nome}</span></td>
+                      <td style={{ textAlign: "right", fontWeight: 700 }}>{n0(p.apresentadas_hoje)}</td>
+                      <td style={{ textAlign: "right" }}>{n0(p.declinadas_hoje)}</td>
+                      <td style={{ textAlign: "right" }}>{n0(p.abertos)}</td>
+                      <td style={{ textAlign: "right", fontWeight: 700, color: p.encerra_hoje ? "#B42318" : undefined }}>{n0(p.encerra_hoje)}</td>
+                      <td style={{ textAlign: "right", paddingRight: 12, borderRadius: "0 16px 16px 0" }}>{pct(p.pct_apresentado)}</td>
+                    </tr>
+                  ))}
+                  {!pessoas.length && <tr><td colSpan={6} style={{ padding: 14, color: TV.suave }}>Nenhum item atribuído ainda: distribua na fila para ver cada cotador.</td></tr>}
+                </tbody>
+              </table>
+            </CartaoTV>
+          </>
+        )}
+
+        {d && s >= 2 && pessoas[s - 2] && (() => {
+          const i = s - 2, p = pessoas[i];
+          const semMax = Math.max(1, ...p.semana.map((x: J) => x.n));
+          const declPct = p.linhas ? (100 * p.declinadas) / p.linhas : 0;
+          return (
+            <>
+              <section style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 40 }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <h1 style={{ margin: 0, fontSize: 60, fontWeight: 500, letterSpacing: -1.5 }}>{p.nome}, <span style={{ color: TV.fraco }}>{p.ranking}º no mês</span></h1>
+                  <BarraProporcao partes={[
+                    { rotulo: "Apresentado no mês", valor: p.apresentadas, estilo: "cheio" },
+                    { rotulo: "Declinado", valor: p.declinadas, estilo: "amarelo" },
+                    { rotulo: "Ainda não cotado", valor: Math.max(0, p.linhas - p.apresentadas - p.declinadas), estilo: "listra" },
+                  ]} />
+                </div>
+                <div style={{ display: "flex", gap: 44 }}>
+                  <NumeroGrande v={n0(p.linhas)} rotulo="linhas no mês" />
+                  <NumeroGrande v={n0(p.apresentadas)} rotulo="apresentadas" />
+                  <NumeroGrande v={n0(p.abertos)} rotulo="em aberto agora" />
+                </div>
+              </section>
+              <section style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gridTemplateRows: "380px minmax(0, 1fr)", gap: 22, flex: 1, minHeight: 0 }}>
+                <CartaoTV cor={corPessoa(i)} escuro style={{ background: corPessoa(i), display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><span style={{ background: "rgba(255,255,255,.18)", borderRadius: 999, padding: "8px 16px", fontSize: 16, fontWeight: 600 }}>{p.ranking}º no mês</span><span style={{ fontSize: 16, opacity: 0.85 }}>{p.media_dia != null ? `${fmtNum(p.media_dia, 1)} por dia útil` : ""}</span></div>
+                  <div style={{ width: 150, height: 150, borderRadius: "50%", background: "#fff", color: corPessoa(i), display: "flex", alignItems: "center", justifyContent: "center", fontSize: 56, fontWeight: 800, alignSelf: "center" }}>{iniciais(p.nome)}</div>
+                  <div><div style={{ fontSize: 28, fontWeight: 700 }}>{p.nome}</div><div style={{ fontSize: 16, opacity: 0.85 }}>{p.marcas_hoje?.length ? `${p.marcas_hoje.slice(0, 2).map((x: J) => x.marca).join(", ")}${p.marcas_hoje.length > 2 ? ` e mais ${p.marcas_hoje.length - 2}` : ""} hoje` : `${fmtNum(declPct, 0)}% declinado no mês`}</div></div>
+                </CartaoTV>
+                <CartaoTV style={{ display: "flex", flexDirection: "column" }}>
+                  <TituloCartao t="Apresentadas na semana" />
+                  <div style={{ display: "flex", alignItems: "baseline", gap: 10, marginTop: 8 }}><span style={{ fontSize: 48, fontWeight: 500, letterSpacing: -1 }}>{n0(p.semana.reduce((a: number, x: J) => a + x.n, 0))}</span><span style={{ fontSize: 15, color: TV.suave }}>de segunda a hoje</span></div>
+                  <div style={{ flex: 1, display: "flex", alignItems: "flex-end", justifyContent: "space-between", padding: "0 6px 26px" }}>
+                    {p.semana.map((x: J) => {
+                      const hoje = x.dia === hojeIso;
+                      const cor = hoje ? TV.amarelo : x.futuro ? "#C9CDDB" : TV.texto;
+                      return (
+                        <div key={x.dia} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8, position: "relative", width: 60 }}>
+                          {hoje && <div style={{ background: TV.amarelo, borderRadius: 999, padding: "4px 10px", fontSize: 14, fontWeight: 700, whiteSpace: "nowrap" }}>{x.n} hoje</div>}
+                          <div style={{ width: 14, height: Math.max(6, (120 * x.n) / semMax), borderRadius: 999, background: cor }} />
+                          <div style={{ width: 10, height: 10, borderRadius: "50%", background: cor }} />
+                          <div style={{ position: "absolute", bottom: -26, fontSize: 14, color: TV.fraco }}>{DIA_SEMANA[new Date(x.dia + "T12:00:00").getDay()]}</div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </CartaoTV>
+                <CartaoTV style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+                  <div style={{ alignSelf: "stretch", display: "flex", justifyContent: "space-between", alignItems: "center" }}><TituloCartao t="Meta do dia" sub={metaPessoa == null ? "defina em Admin" : undefined} />{metaPessoa != null && p.apresentadas_hoje >= metaPessoa && <span style={{ background: TV.azulPalido, color: TV.azul, borderRadius: 999, padding: "6px 14px", fontSize: 15, fontWeight: 700 }}>batida</span>}</div>
+                  <div style={{ marginTop: 20 }}><Anel feito={p.apresentadas_hoje} meta={metaPessoa} rotulo="apresentadas hoje" tam={230} cor={TV.azul} /></div>
+                </CartaoTV>
+                <CartaoTV escuro style={{ gridRow: "span 2", display: "flex", flexDirection: "column" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><TituloCartao t="Próximos prazos" claro /><div style={{ fontSize: 44 }}>{n0(p.encerra_hoje)}<span style={{ color: "#8B90B0" }}>/{n0(p.abertos)}</span></div></div>
+                  <div style={{ fontSize: 15, color: "#AEB3CC", marginTop: 2 }}>encerram hoje / em aberto</div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 18 }}>
+                    {(p.encerram || []).map((e: J, k: number) => {
+                      const hoje = e.prazo === hojeIso;
+                      return (
+                        <div key={k} style={{ display: "flex", gap: 14, alignItems: "center", background: "rgba(255,255,255,.08)", borderRadius: 18, padding: "12px 14px" }}>
+                          <span style={{ width: 44, height: 44, borderRadius: "50%", background: hoje ? TV.vermelho : TV.amarelo, flex: "none", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 700, color: TV.texto }}>{hoje ? "hoje" : fmtData(e.prazo).slice(0, 5)}</span>
+                          <div style={{ minWidth: 0, flex: 1 }}><div style={{ fontSize: 17, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{e.produto}</div><div style={{ fontSize: 14, color: "#AEB3CC", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{[e.fabricante, `evento ${e.evento}`].filter(Boolean).join(" · ")}</div></div>
+                        </div>
+                      );
+                    })}
+                    {!p.encerram?.length && <div style={{ fontSize: 17, color: "#AEB3CC" }}>Nada em aberto.</div>}
+                  </div>
+                </CartaoTV>
+                <CartaoTV style={{ gridColumn: "span 2", padding: "28px 30px" }}><div style={{ marginBottom: 16 }}><TituloCartao t="Por que declinou no mês" /></div><BarrasStatus itens={p.motivos || []} /></CartaoTV>
+                <CartaoTV style={{ padding: "28px 30px" }}>
+                  <div style={{ marginBottom: 14 }}><TituloCartao t="Marcas de hoje" /></div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+                    {(p.marcas_hoje || []).map((mm: J, k: number) => <span key={mm.marca} style={{ background: k === 0 ? TV.azul : TV.azulPalido, color: k === 0 ? "#fff" : TV.azul, borderRadius: 999, padding: "10px 18px", fontSize: 17, fontWeight: 600 }}>{mm.marca} · {mm.n}</span>)}
+                    {!p.marcas_hoje?.length && <div style={{ fontSize: 17, color: TV.suave }}>Sem divisão por marca hoje.</div>}
+                  </div>
+                </CartaoTV>
+              </section>
+            </>
+          );
+        })()}
       </div>
     </div>
   );
