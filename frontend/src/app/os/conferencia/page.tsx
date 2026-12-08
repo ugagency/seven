@@ -86,6 +86,90 @@ function Caso({ p, feito }: { p: J; feito: () => void }) {
   );
 }
 
+function Duplicados() {
+  const eu = useEu();
+  const pode = eu.pode("identificacao.resolver");
+  const { dados, erro, carregando, recarregar } = useApi<J>("/os/conferencia/duplicados");
+  const [aberto, setAberto] = useState(false);
+  const [autos, setAutos] = useState(false);
+  const [pag, setPag] = useState(1);
+  const au = useApi<J>(autos ? "/os/conferencia/juncoes-automaticas" : null, { pagina: pag });
+  const acao = useAcao();
+  const [destino, setDestino] = useState<Record<string, number>>({});
+  const semParecer = (dados?.grupos || []).filter((g: J) => !g.veredito).length;
+  if (erro) return <Aviso tom="ruim">{erro}</Aviso>;
+  if (carregando && !dados) return null;
+  return (
+    <Cartao titulo="Mesma peça com códigos diferentes">
+      <p className="text-[14px] text-[#344054]">
+        Cadastros sem código Vale com a mesma descrição completa ou a mesma referência de um cadastro com código são juntados sozinhos:
+        {" "}<b>{fmtNum(dados?.juncoes_automaticas)}</b> junções automáticas, cada uma pode ser desfeita.{" "}
+        <button className="font-semibold text-[#00756D] hover:underline" onClick={() => setAutos(!autos)}>{autos ? "Esconder" : "Ver as junções"}</button>
+      </p>
+      {autos && au.dados && (
+        <div className="mt-3 rounded-lg border border-[#EAECF0]">
+          {au.dados.juncoes.map((j: J) => (
+            <div key={j.id} className="flex flex-wrap items-start justify-between gap-3 border-b border-[#F0F2F5] px-4 py-3 text-[13px] last:border-0">
+              <div className="min-w-0 flex-1">
+                <div className="text-[#667085]">{j.motivo.replace("automatico: ", "")} · {j.linhas} linha(s), {j.historico} da planilha</div>
+                <div className="truncate">{j.origem_descricao}</div>
+                <div className="font-medium">entrou em: {j.destino_nome} {j.destino_codigos?.length ? `(${j.destino_codigos.join(", ")})` : ""}</div>
+              </div>
+              {pode && <Botao variante="texto" disabled={acao.ocupado} onClick={() => acao.rodar(async () => { await api(`/os/juncoes/${j.id}/desfazer`, { metodo: "POST" }); au.recarregar(); recarregar(); })}>Desfazer</Botao>}
+            </div>
+          ))}
+          <div className="flex justify-end gap-2 px-4 py-2">
+            <Botao disabled={pag <= 1} onClick={() => setPag(pag - 1)}>Anterior</Botao>
+            <Botao disabled={pag * 30 >= au.dados.total} onClick={() => setPag(pag + 1)}>Próxima</Botao>
+          </div>
+        </div>
+      )}
+      <div className="mt-4 flex flex-wrap items-center gap-3 text-[14px]">
+        <span><b>{fmtNum(dados?.grupos?.length)}</b> grupo(s) com códigos Vale diferentes para conferir: podem ser a mesma peça ou medidas e modelos diferentes, por isso não juntam sozinhos.</span>
+        <Botao onClick={() => setAberto(!aberto)}>{aberto ? "Esconder" : "Conferir"}</Botao>
+        {pode && dados?.ia && semParecer > 0 && <Botao disabled={acao.ocupado} onClick={() => acao.rodar(async () => { await api("/os/conferencia/duplicados/ia", { metodo: "POST" }); recarregar(); })}>{acao.ocupado ? "Consultando a IA..." : `Pedir parecer da IA (${semParecer} sem parecer)`}</Botao>}
+      </div>
+      {acao.erro && <div className="mt-2"><Aviso tom="ruim">{acao.erro}</Aviso></div>}
+      {aberto && (
+        <div className="mt-3 space-y-3">
+          {(dados?.grupos || []).map((g: J) => {
+            const v = g.veredito;
+            const dest = destino[g.chave] ?? g.produtos[0].id;
+            return (
+              <div key={g.chave} className="rounded-lg border border-[#EAECF0] p-4">
+                <div className="mb-2 flex flex-wrap items-center gap-2 text-[13px]">
+                  <Etiqueta>{g.tipo}</Etiqueta>
+                  {v ? <Etiqueta tom={v.mesma_peca ? "bom" : "ruim"}>IA: {v.mesma_peca ? "mesma peça" : "peças diferentes"} ({v.confianca})</Etiqueta> : <span className="text-[#667085]">sem parecer da IA</span>}
+                  {v?.motivo && <span className="text-[#344054]">{v.motivo}</span>}
+                </div>
+                <div className="space-y-2">
+                  {g.produtos.map((p: J) => (
+                    <label key={p.id} className="flex gap-3 text-[13px]">
+                      {pode && <input type="radio" name={`d-${g.chave}`} checked={dest === p.id} onChange={() => setDestino({ ...destino, [g.chave]: p.id })} aria-label="Manter este cadastro" />}
+                      <span className="min-w-0">
+                        <span className="font-semibold">{(p.codigos || []).join(", ") || "sem código"}</span>
+                        <span className="text-[#667085]"> · {fmtNum(p.ocorrencias)} item(ns){p.ultimo_preco_planilha ? ` · planilha até R$ ${fmtNum(p.ultimo_preco_planilha, 2)}` : ""}</span>
+                        <span className="block text-[#344054]">{p.descricao}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                {pode && (
+                  <div className="mt-3 flex gap-2">
+                    <Botao variante="primario" disabled={acao.ocupado} onClick={() => acao.rodar(async () => { await api(`/os/conferencia/duplicados/${g.chave}/juntar`, { metodo: "POST", corpo: { destino_id: dest } }); recarregar(); })}>Mesma peça: juntar no marcado</Botao>
+                    <Botao disabled={acao.ocupado} onClick={() => acao.rodar(async () => { await api(`/os/conferencia/duplicados/${g.chave}/diferentes`, { metodo: "POST" }); recarregar(); })}>São peças diferentes</Botao>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          {!dados?.grupos?.length && <p className="text-[14px] text-[#667085]">Nada para conferir.</p>}
+        </div>
+      )}
+    </Cartao>
+  );
+}
+
 export default function Conferencia() {
   const [pagina, setPagina] = useState(1);
   const [busca, setBusca] = useState("");
@@ -115,6 +199,7 @@ export default function Conferencia() {
           {acao.erro && <span className="text-[#B42318]">{acao.erro}</span>}
         </div>
       )}
+      <div className="mb-4"><Duplicados /></div>
       <Estado erro={erro} carregando={carregando && !dados} vazio={dados && !dados.produtos.length && "Nada para conferir agora."}>
         <p className="mb-2 text-[14px] text-[#667085]">{fmtNum(dados?.total)} produto(s) aguardando decisão.</p>
         <div className="space-y-3">{dados?.produtos.map((p: J) => <Caso key={p.id} p={p} feito={recarregar} />)}</div>
