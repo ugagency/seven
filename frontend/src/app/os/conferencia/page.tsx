@@ -96,6 +96,7 @@ function Duplicados() {
   const au = useApi<J>(autos ? "/os/conferencia/juncoes-automaticas" : null, { pagina: pag });
   const acao = useAcao();
   const [destino, setDestino] = useState<Record<string, number>>({});
+  const [progresso, setProgresso] = useState("");
   const semParecer = (dados?.grupos || []).filter((g: J) => !g.veredito).length;
   if (erro) return <Aviso tom="ruim">{erro}</Aviso>;
   if (carregando && !dados) return null;
@@ -127,7 +128,17 @@ function Duplicados() {
       <div className="mt-4 flex flex-wrap items-center gap-3 text-[14px]">
         <span><b>{fmtNum(dados?.grupos?.length)}</b> grupo(s) com códigos Vale diferentes para conferir: podem ser a mesma peça ou medidas e modelos diferentes, por isso não juntam sozinhos.</span>
         <Botao onClick={() => setAberto(!aberto)}>{aberto ? "Esconder" : "Conferir"}</Botao>
-        {pode && dados?.ia && semParecer > 0 && <Botao disabled={acao.ocupado} onClick={() => acao.rodar(async () => { await api("/os/conferencia/duplicados/ia", { metodo: "POST" }); recarregar(); })}>{acao.ocupado ? "Consultando a IA..." : `Pedir parecer da IA (${semParecer} sem parecer)`}</Botao>}
+        {pode && dados?.ia && semParecer > 0 && <Botao disabled={acao.ocupado} onClick={() => acao.rodar(async () => {
+          let falta = semParecer;
+          setProgresso(`0 de ${semParecer}`);
+          for (let volta = 0; falta > 0 && volta < 20; volta++) {
+            const r = await api("/os/conferencia/duplicados/ia", { metodo: "POST" });
+            falta = r.restantes;
+            setProgresso(`${semParecer - falta} de ${semParecer}`);
+            if (!r.processados) break;
+          }
+          setProgresso(""); recarregar();
+        })}>{acao.ocupado ? `Consultando a IA... ${progresso}` : `Pedir parecer da IA para todos (${semParecer})`}</Botao>}
       </div>
       {acao.erro && <div className="mt-2"><Aviso tom="ruim">{acao.erro}</Aviso></div>}
       {aberto && (
