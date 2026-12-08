@@ -158,6 +158,7 @@ function Parametros() {
     motivos: (atual("listas.motivos_declinio", []) as string[]).join("\n"),
     categorias: (atual("listas.categorias", []) as string[]).join("\n"),
     dias: String(atual("resultado.dias_sem_ganho", 15)),
+    metas: Object.fromEntries(METAS.map(([k]) => [k, (atual("tv.metas", { encerra_hoje_max: 0, sem_responsavel_max: 0 }) as J)[k] ?? ""].map(String))) as Record<string, string>,
   } : null);
   const gravar = (chave: string, valor: any) => acao.rodar(async () => { await api(`/os/admin/parametros/${chave}`, { metodo: "PUT", corpo: { valor } }); setOk(`Salvo: ${chave}`); setV(null); recarregar(); });
   const linhas = (t: string) => t.split("\n").map((x) => x.trim()).filter(Boolean);
@@ -177,6 +178,16 @@ function Parametros() {
       <Cartao titulo="Resultado das cotações">
         <Campo rotulo="Dias sem pedido para contar como perdida" dica="O Coupa só avisa quando a Seven ganha. Item enviado ao Coupa sem pedido até esse número de dias depois do encerramento do evento passa a contar como perdido. Se o pedido chegar depois, ainda dá para marcar como ganha. Padrão: 15."><input inputMode="numeric" className={campoCls} value={estado.dias} onChange={(e) => set({ dias: e.target.value })} /></Campo>
         <div className="mt-2"><Botao disabled={acao.ocupado || !/^\d+$/.test(estado.dias.trim())} onClick={() => gravar("resultado.dias_sem_ganho", Number(estado.dias.trim()))}>Salvar prazo</Botao></div>
+      </Cartao>
+      <Cartao titulo="Metas do modo TV">
+        <p className="mb-3 text-[13px] text-[#667085]">Quando uma meta não é atingida, o modo TV mostra um alerta no topo. Deixe em branco para não avisar.</p>
+        <div className="grid gap-3 md:grid-cols-2">
+          {METAS.map(([k, rotulo]) => (
+            <Campo key={k} rotulo={rotulo}><input inputMode="decimal" className={campoCls} value={estado.metas[k]} onChange={(e) => set({ metas: { ...estado.metas, [k]: e.target.value } })} /></Campo>
+          ))}
+        </div>
+        <div className="mt-2"><Botao disabled={acao.ocupado || METAS.some(([k]) => estado.metas[k].trim() !== "" && isNaN(Number(estado.metas[k].replace(",", "."))))}
+          onClick={() => gravar("tv.metas", Object.fromEntries(METAS.map(([k]) => [k, estado.metas[k].trim() === "" ? null : Number(estado.metas[k].replace(",", "."))])))}>Salvar metas</Botao></div>
       </Cartao>
       <Cartao titulo="Motivos de declínio">
         <Campo rotulo="Um por linha"><textarea rows={6} className={campoCls} value={estado.motivos} onChange={(e) => set({ motivos: e.target.value })} /></Campo>
@@ -249,6 +260,16 @@ function ImportarBase() {
 }
 
 const ABAS_ADMIN: [string, string, () => React.ReactElement][] = [["usuarios", "Usuários", Usuarios], ["contas", "Contas e credenciais", Contas], ["parametros", "Parâmetros", Parametros], ["importar", "Base da Seven", ImportarBase], ["exportar", "Exportar base", Exportar]];
+
+const METAS: [string, string][] = [
+  ["pct_apresentado_min", "Mínimo de % apresentado ao cliente no mês"],
+  ["apresentadas_dia_pessoa_min", "Mínimo de linhas apresentadas por pessoa por dia útil"],
+  ["apresentadas_hoje_min", "Mínimo de linhas apresentadas hoje pela equipe (avisa a partir das 16h)"],
+  ["declinio_max_pct", "Máximo de % declinado no mês"],
+  ["encerra_hoje_max", "Máximo de itens a cotar que encerram hoje"],
+  ["sem_responsavel_max", "Máximo de itens a cotar sem responsável"],
+  ["minutos_sem_captura_max", "Minutos sem captura do robô (dia útil, 7h às 19h)"],
+];
 
 export default function Admin() {
   const eu = useEu();

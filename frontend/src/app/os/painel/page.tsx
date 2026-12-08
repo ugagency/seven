@@ -62,54 +62,141 @@ function Serie({ serie }: { serie: J[] }) {
   );
 }
 
-/** Modo TV: tela cheia para a parede da equipe. Atualiza sozinho a cada minuto e não mostra valores restritos. */
-function ModoTV({ ind, atualizado, onSair }: { ind: Record<string, J>; atualizado: Date; onSair: () => void }) {
+/** Modo TV: tela cheia para a parede da equipe, no formato do Power BI da Seven. Os slides passam sozinhos
+ * (equipe no mês, o dia de hoje e um por cotador), os dados atualizam a cada minuto e os alertas seguem as metas do Admin. */
+function ModoTV({ conta, onSair }: { conta: string; onSair: () => void }) {
+  const { dados: d, erro, recarregar } = useApi<J>("/os/painel/tv", { conta });
+  const [slide, setSlide] = useState(0);
+  const [pausado, setPausado] = useState(false);
   const [agora, setAgora] = useState(new Date());
+  const pessoas: J[] = d?.pessoas || [];
+  const total = 2 + pessoas.length;
+  useEffect(() => { const t = setInterval(recarregar, 60000); return () => clearInterval(t); }, [recarregar]);
   useEffect(() => { const t = setInterval(() => setAgora(new Date()), 15000); return () => clearInterval(t); }, []);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onSair();
+    if (pausado) return;
+    const t = setInterval(() => setSlide((s) => (s + 1) % total), 15000);
+    return () => clearInterval(t);
+  }, [pausado, total]);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onSair();
+      else if (e.key === "ArrowRight") setSlide((s) => (s + 1) % total);
+      else if (e.key === "ArrowLeft") setSlide((s) => (s - 1 + total) % total);
+      else if (e.key === " ") { e.preventDefault(); setPausado((p) => !p); }
+    };
     window.addEventListener("keydown", k);
     document.documentElement.requestFullscreen?.().catch(() => {});
     return () => { window.removeEventListener("keydown", k); if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); };
-  }, [onSair]);
-  const serie: J[] = ind.capturados?.serie || [];
-  const hoje = serie.length ? serie[serie.length - 1] : null;
+  }, [onSair, total]);
+  const s = slide % Math.max(total, 1);
+  const hora = (v?: string) => (v ? new Date(v).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "–");
   const Num = ({ rotulo, v, cor, sub }: { rotulo: string; v: string; cor?: string; sub?: string }) => (
     <div className="rounded-2xl bg-white/[0.06] p-6">
-      <div className="text-[18px] font-medium uppercase tracking-wide text-white/60">{rotulo}</div>
-      <div className="mt-3 text-[84px] font-semibold leading-none tabular-nums" style={{ color: cor || "#fff" }}>{v}</div>
-      {sub && <div className="mt-3 text-[18px] text-white/60">{sub}</div>}
+      <div className="text-[17px] font-medium uppercase tracking-wide text-white/60">{rotulo}</div>
+      <div className="mt-3 text-[72px] font-semibold leading-none tabular-nums" style={{ color: cor || "#fff" }}>{v}</div>
+      {sub && <div className="mt-3 text-[17px] text-white/60">{sub}</div>}
     </div>
   );
-  const lista = (titulo: string, linhas: [string, string][], vazio: string) => (
+  const Medidor = ({ pct }: { pct: number | null }) => (
     <div className="rounded-2xl bg-white/[0.06] p-6">
-      <div className="mb-4 text-[18px] font-medium uppercase tracking-wide text-white/60">{titulo}</div>
-      {linhas.length ? linhas.map(([a, b]) => (
-        <div key={a} className="flex items-baseline justify-between gap-4 border-b border-white/10 py-2.5 text-[24px] last:border-0">
-          <span className="truncate">{a}</span><span className="font-semibold tabular-nums">{b}</span>
-        </div>
-      )) : <div className="text-[22px] text-white/50">{vazio}</div>}
+      <div className="text-[17px] font-medium uppercase tracking-wide text-white/60">Apresentado ao cliente</div>
+      <div className="mt-3 text-[72px] font-semibold leading-none tabular-nums text-[#5FE0D4]">{pct != null ? `${fmtNum(pct, 1)}%` : "–"}</div>
+      <div className="mt-4 h-4 overflow-hidden rounded-full bg-white/15"><div className="h-full bg-[#00A99D]" style={{ width: `${Math.min(100, pct || 0)}%` }} /></div>
+      {d?.metas?.pct_apresentado_min != null && <div className="mt-2 text-[15px] text-white/60">meta {d.metas.pct_apresentado_min}%</div>}
     </div>
   );
+  const Barras = ({ itens }: { itens: J[] }) => {
+    const max = Math.max(1, ...itens.map((x) => x.linhas));
+    return (
+      <div className="rounded-2xl bg-white/[0.06] p-6">
+        <div className="mb-4 text-[17px] font-medium uppercase tracking-wide text-white/60">Linhas por status no mês</div>
+        {itens.length ? itens.map((x) => (
+          <div key={x.status} className="mb-3 grid grid-cols-[minmax(0,320px)_1fr_80px] items-center gap-4 text-[20px]">
+            <span className="truncate text-right">{x.status}</span>
+            <div className="h-5 rounded bg-white/10"><div className="h-full rounded" style={{ width: `${(100 * x.linhas) / max}%`, background: x.status === "Preço apresentado ao cliente" ? "#00A99D" : x.status === "Ainda não cotado" ? "#98A2B3" : "#E0A33A" }} /></div>
+            <span className="font-semibold tabular-nums">{fmtNum(x.linhas)}</span>
+          </div>
+        )) : <div className="text-[20px] text-white/50">Nenhum item com prazo neste mês.</div>}
+      </div>
+    );
+  };
+  const titulos = ["Equipe no mês", "Hoje", ...pessoas.map((p) => p.nome)];
+  const m = d?.mes, h = d?.hoje;
   return (
     <div className="fixed inset-0 z-50 overflow-auto bg-[#0B1A2A] p-10 text-white">
-      <div className="mb-8 flex items-baseline justify-between">
-        <div className="text-[32px] font-semibold">Seven OS <span className="text-white/50">· cotações</span></div>
+      <div className="mb-6 flex items-baseline justify-between gap-6">
+        <div className="text-[30px] font-semibold">Seven OS <span className="text-white/50">· {titulos[s] || "carregando"}</span></div>
         <div className="text-right">
-          <div className="text-[40px] font-semibold tabular-nums">{agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</div>
-          <div className="text-[15px] text-white/50">dados de {atualizado.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} · <button onClick={onSair} className="underline">sair (Esc)</button></div>
+          <div className="text-[38px] font-semibold tabular-nums">{agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</div>
+          <div className="text-[14px] text-white/50">{pausado ? "pausado (espaço continua)" : "passa sozinho a cada 15 s"} · setas trocam · <button onClick={onSair} className="underline">sair (Esc)</button></div>
         </div>
       </div>
-      <div className="grid gap-6 lg:grid-cols-4">
-        <Num rotulo="Em aberto" v={fmtNum(ind.estados?.valor) || "0"} sub="a cotar ou em cotação" />
-        <Num rotulo="Encerra em 48h" v={fmtNum(ind.encerra_48h?.valor) || "0"} cor="#FDA29B" sub="prazo curto" />
-        <Num rotulo="Capturados hoje" v={hoje ? fmtNum(hoje.linhas) : "0"} cor="#5FE0D4" sub={ind.capturados?.ultima_captura ? `última às ${new Date(ind.capturados.ultima_captura).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : "sem captura"} />
-        <Num rotulo="Declínio no período" v={ind.declinio?.disponivel ? `${fmtNum(ind.declinio.valor, 1)}%` : "–"} sub={ind.declinio?.detalhe} />
-      </div>
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        {lista("Por responsável", (ind.por_responsavel?.tabela || []).slice(0, 8).map((t: J) => [t.pessoa, `${fmtNum(t.itens)}`]), "Nenhum item em aberto.")}
-        {lista("Por estado", Object.entries(ABAS).map(([k, r]) => [r, fmtNum(ind.estados?.abas?.[k] || 0)]), "")}
-        {lista("Marcas sem fornecedor", (ind.marcas_sem_fornecedor?.tabela || []).slice(0, 8).map((t: J) => [t.marca, fmtNum(t.itens)]), "Nenhuma.")}
+      {erro && <div className="mb-6 rounded-xl bg-[#B42318] px-5 py-3 text-[20px]">{erro}</div>}
+      {!!d?.alertas?.length && (
+        <div className="mb-6 flex flex-wrap gap-3">
+          {d.alertas.map((a: J, i: number) => <div key={i} className={`rounded-xl px-5 py-3 text-[20px] font-semibold ${a.grave ? "bg-[#B42318]" : "bg-[#B54708]"}`}>{a.texto}</div>)}
+        </div>
+      )}
+      {d && s === 0 && m && (
+        <div className="space-y-6">
+          <div className="grid gap-6 lg:grid-cols-4">
+            <Num rotulo="Linhas a trabalhar" v={fmtNum(m.linhas)} sub={nomeMes(m.mes)} />
+            <Num rotulo="Apresentadas ao cliente" v={fmtNum(m.apresentadas)} cor="#5FE0D4" sub={m.media_dia != null ? `${fmtNum(m.media_dia, 2)} por dia útil` : undefined} />
+            <Medidor pct={m.pct_apresentado} />
+            {m.total_orcado != null ? <Num rotulo="Total orçado" v={fmtReais(m.total_orcado)} sub="venda das apresentadas" /> : <Num rotulo="Dias úteis no mês" v={String(m.dias_uteis)} />}
+          </div>
+          <Barras itens={m.status || []} />
+        </div>
+      )}
+      {d && s === 1 && h && (
+        <div className="space-y-6">
+          <div className="grid gap-6 lg:grid-cols-4">
+            <Num rotulo="Capturados hoje" v={fmtNum(h.capturados)} sub={`última captura às ${hora(h.ultima_captura)}`} />
+            <Num rotulo="Apresentadas hoje" v={fmtNum(h.apresentadas)} cor="#5FE0D4" />
+            <Num rotulo="Encerram hoje" v={fmtNum(h.encerra_hoje)} cor={h.encerra_hoje ? "#FDA29B" : undefined} sub="ainda a cotar" />
+            <Num rotulo="Sem responsável" v={fmtNum(h.sem_responsavel)} cor={h.sem_responsavel ? "#FEC84B" : undefined} sub="a cotar" />
+          </div>
+          <div className="rounded-2xl bg-white/[0.06] p-6">
+            <div className="mb-3 text-[17px] font-medium uppercase tracking-wide text-white/60">Cotadores</div>
+            <table className="w-full text-[22px]">
+              <thead className="text-left text-[15px] uppercase tracking-wide text-white/50"><tr>
+                <th className="py-2">Pessoa</th><th className="text-right">Apresentadas hoje</th><th className="text-right">Em aberto</th><th className="text-right">Encerram hoje</th><th className="text-right">Apresentadas no mês</th><th className="text-right">% apresentado</th>
+              </tr></thead>
+              <tbody>{pessoas.map((p) => (
+                <tr key={p.user_id} className="border-t border-white/10">
+                  <td className="py-2.5">{p.nome}</td><td className="text-right font-semibold tabular-nums text-[#5FE0D4]">{fmtNum(p.apresentadas_hoje)}</td>
+                  <td className="text-right tabular-nums">{fmtNum(p.abertos)}</td><td className={`text-right tabular-nums ${p.encerra_hoje ? "text-[#FDA29B]" : ""}`}>{fmtNum(p.encerra_hoje)}</td>
+                  <td className="text-right tabular-nums">{fmtNum(p.apresentadas)}</td><td className="text-right tabular-nums">{p.pct_apresentado != null ? `${fmtNum(p.pct_apresentado, 1)}%` : "–"}</td>
+                </tr>
+              ))}{!pessoas.length && <tr><td className="py-3 text-white/50" colSpan={6}>Nenhum item atribuído ainda: distribua na fila para ver cada cotador.</td></tr>}</tbody>
+            </table>
+          </div>
+        </div>
+      )}
+      {d && s >= 2 && pessoas[s - 2] && (() => {
+        const p = pessoas[s - 2];
+        return (
+          <div className="space-y-6">
+            <div className="grid gap-6 lg:grid-cols-4">
+              <Num rotulo="Linhas a trabalhar no mês" v={fmtNum(p.linhas)} />
+              <Num rotulo="Apresentadas no mês" v={fmtNum(p.apresentadas)} cor="#5FE0D4" sub={p.media_dia != null ? `${fmtNum(p.media_dia, 2)} por dia útil` : undefined} />
+              <Medidor pct={p.pct_apresentado} />
+              <Num rotulo="Declinadas no mês" v={fmtNum(p.declinadas)} cor="#FEC84B" />
+            </div>
+            <div className="grid gap-6 lg:grid-cols-4">
+              <Num rotulo="Apresentadas hoje" v={fmtNum(p.apresentadas_hoje)} cor="#5FE0D4" />
+              <Num rotulo="Declinadas hoje" v={fmtNum(p.declinadas_hoje)} />
+              <Num rotulo="Em aberto" v={fmtNum(p.abertos)} />
+              <Num rotulo="Encerram hoje" v={fmtNum(p.encerra_hoje)} cor={p.encerra_hoje ? "#FDA29B" : undefined} />
+            </div>
+            {!!p.marcas_hoje.length && <div className="rounded-2xl bg-white/[0.06] p-6 text-[22px]"><span className="text-[17px] uppercase tracking-wide text-white/60">Marcas de hoje: </span>{p.marcas_hoje.join(", ")}</div>}
+          </div>
+        );
+      })()}
+      {!d && !erro && <div className="text-[24px] text-white/60">Carregando...</div>}
+      <div className="mt-8 flex justify-center gap-2">
+        {titulos.map((t, i) => <button key={i} aria-label={t} onClick={() => setSlide(i)} className={`h-2.5 rounded-full ${i === s ? "w-10 bg-[#00A99D]" : "w-2.5 bg-white/30"}`} />)}
       </div>
     </div>
   );
@@ -164,10 +251,7 @@ function Painel() {
   const [pergunta, setPergunta] = useState("");
   const sp = useSearchParams();
   const [tv, setTv] = useState(sp.get("tv") === "1");
-  const { dados, erro, carregando, recarregar } = useApi<J>("/os/painel", { dias, conta });
-  const [atualizado, setAtualizado] = useState(new Date());
-  useEffect(() => { if (dados) setAtualizado(new Date()); }, [dados]);
-  useEffect(() => { if (!tv) return; const t = setInterval(recarregar, 60000); return () => clearInterval(t); }, [tv, recarregar]);
+  const { dados, erro, carregando } = useApi<J>("/os/painel", { dias, conta });
   const ind: Record<string, J> = Object.fromEntries((dados?.indicadores || []).map((i: J) => [i.chave, i]));
   const perguntar = (p: string) => p.trim() && router.push(`/os/assistente?pergunta=${encodeURIComponent(p.trim())}`);
 
@@ -195,7 +279,7 @@ function Painel() {
         </div>
       </form>
 
-      {tv && dados && <ModoTV ind={ind} atualizado={atualizado} onSair={() => setTv(false)} />}
+      {tv && <ModoTV conta={conta} onSair={() => setTv(false)} />}
       <Estado erro={erro} carregando={carregando && !dados}>
         <div className={carregando ? "opacity-60" : ""}>
           <Desempenho conta={conta} />
