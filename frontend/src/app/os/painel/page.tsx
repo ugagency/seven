@@ -511,6 +511,7 @@ function Desempenho({ conta }: { conta: string }) {
   const eq = useApi<J>("/os/equipe");
   const { dados: d, erro, carregando } = useApi<J>("/os/painel/desempenho", { mes, pessoa: pessoas, conta });
   const equipe: J[] = eq.dados?.equipe || [];
+  const hist: string[] = d?.pessoas_historico || [];
   const chip = (ativo: boolean) => `rounded-lg border px-3 py-1.5 text-[13px] font-medium ${ativo ? "border-[#00756D] bg-[#00A99D] text-white" : "border-[#D0D5DD] bg-white text-[#344054] hover:bg-[#F8F9FB]"}`;
   const st: J[] = d?.status || [];
   const maior = Math.max(1, ...st.map((x) => x.linhas));
@@ -519,9 +520,10 @@ function Desempenho({ conta }: { conta: string }) {
       <Secao titulo="Desempenho" sub="o mesmo quadro do Power BI, pelo prazo do evento no mês" />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <button className={chip(!pessoas.length)} onClick={() => setPessoas([])}>Todos</button>
-        {equipe.map((p) => <button key={p.user_id} className={chip(pessoas.includes(p.user_id))} aria-pressed={pessoas.includes(p.user_id)} onClick={() => setPessoas(pessoas.includes(p.user_id) ? pessoas.filter((x) => x !== p.user_id) : [...pessoas, p.user_id])}>{p.nome}</button>)}
+        {(hist.length ? hist.map((n) => ({ user_id: `hist:${n}`, nome: n.charAt(0) + n.slice(1).toLowerCase() })) : equipe).map((p) => <button key={p.user_id} className={chip(pessoas.includes(p.user_id))} aria-pressed={pessoas.includes(p.user_id)} onClick={() => setPessoas(pessoas.includes(p.user_id) ? pessoas.filter((x) => x !== p.user_id) : [...pessoas, p.user_id])}>{p.nome}</button>)}
         <span className="mx-2 h-6 w-px bg-[#EAECF0]" />
-        {(d?.meses || []).slice(0, 6).map((m: string) => <button key={m} className={chip((mes || d?.mes) === m)} onClick={() => setMes(m)}>{nomeMes(m)}</button>)}
+        {(d?.meses || []).slice(0, 6).map((m: string) => <button key={m} className={chip((mes || d?.mes) === m)} onClick={() => { setMes(m); setPessoas([]); }}>{nomeMes(m)}</button>)}
+        {d?.fonte && <span className="ml-1 text-[12px] text-[#667085]">números do {d.fonte}, antes do uso do Seven OS</span>}
       </div>
       {erro && <Estado erro={erro} carregando={false} />}
       {d && (
