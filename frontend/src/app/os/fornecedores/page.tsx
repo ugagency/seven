@@ -115,7 +115,7 @@ export default function Fornecedores() {
               {dados?.fornecedores.map((x: J) => (
                 <tr key={x.id} className="border-b border-[#F0F2F5] last:border-0">
                   <td className={td}><span className="font-medium">{x.nome}</span>{!x.ativo && <> <Etiqueta>inativo</Etiqueta></>}<div className="text-[12px] text-[#667085]">{[x.cidade, x.uf].filter(Boolean).join("/")}</div></td>
-                  <td className={td}><div>{x.contato}</div><div className="text-[12px] text-[#667085]">{[x.telefone, x.email].filter(Boolean).join(" · ")}</div></td>
+                  <td className={td}><div>{x.vendedor_nome || x.contato}</div><div className="text-[12px] text-[#667085]">{[x.vendedor_telefone || x.telefone, x.vendedor_email || x.email].filter(Boolean).join(" · ")}</div>{x.contatos > 1 && <div className="text-[12px] text-[#98A2B3]">+{x.contatos - 1} vendedor(es)</div>}</td>
                   <td className={td}><div className="flex flex-wrap gap-1">{x.marcas.map((m: string) => <Etiqueta key={m} tom="contorno" mono>{m}</Etiqueta>)}</div></td>
                   <td className={`${td} tabular-nums`}>{fmtNum(x.produtos)}</td>
                   <td className={`${td} tabular-nums`}>{x.com_resultado ? `${Math.round((100 * x.ganhas) / x.com_resultado)}% (${x.ganhas} de ${x.com_resultado})` : <span className="text-[#98A2B3]">sem resultado</span>}</td>
