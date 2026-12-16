@@ -534,7 +534,7 @@ function Desempenho({ conta }: { conta: string }) {
             <div className="text-[40px] font-semibold tabular-nums">{d.pct_apresentado != null ? `${fmtNum(d.pct_apresentado, 2)}%` : "–"}</div>
             <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-[#EAECF0]"><div className="h-full bg-[#00A99D]" style={{ width: `${Math.min(100, d.pct_apresentado || 0)}%` }} /></div>
           </Bloco>
-          <Bloco titulo="Total orçado" sub="venda x quantidade das apresentadas" restrito>{d.total_orcado != null ? <div className="text-[32px] font-semibold tabular-nums">{fmtReais(d.total_orcado)}</div> : <p className="text-[14px] text-[#667085]">Sem permissão para ver valores de venda.</p>}</Bloco>
+          <Bloco titulo="Total orçado" sub="venda x quantidade das apresentadas" restrito>{d.total_orcado != null ? <div style={{ containerType: "inline-size" }}><div className="whitespace-nowrap font-semibold tabular-nums" style={{ fontSize: "min(32px, 10cqw)" }}>{fmtReais(d.total_orcado)}</div></div> : <p className="text-[14px] text-[#667085]">Sem permissão para ver valores de venda.</p>}</Bloco>
           <Bloco titulo="Linhas por status" sub={d.base} className="lg:col-span-4">
             {st.length ? <div className="space-y-3">{st.map((x) => <Barra key={x.status} rotulo={x.status} pct={(100 * x.linhas) / maior} cor={x.status === "Preço apresentado ao cliente" ? "#00A99D" : x.status === "Ainda não cotado" ? "#98A2B3" : "#0B1A2A"} valor={fmtNum(x.linhas)} />)}</div> : <p className="text-[14px] text-[#667085]">Nenhum item com prazo neste mês.</p>}
           </Bloco>
