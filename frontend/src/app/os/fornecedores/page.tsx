@@ -85,7 +85,7 @@ export default function Fornecedores() {
             <div className="md:col-span-2"><Campo rotulo="Nome"><input required autoFocus className={campoCls} value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} /></Campo></div>
             <Campo rotulo="Cidade"><input className={campoCls} value={form.cidade || ""} onChange={(e) => setForm({ ...form, cidade: e.target.value })} /></Campo>
             <Campo rotulo="UF"><input maxLength={2} className={campoCls} value={form.uf || ""} onChange={(e) => setForm({ ...form, uf: e.target.value.toUpperCase() })} /></Campo>
-            <Campo rotulo={form.id ? "Contato (antigo; use Vendedores abaixo)" : "Vendedor principal"}><input className={campoCls} value={form.contato || ""} onChange={(e) => setForm({ ...form, contato: e.target.value })} /></Campo>
+            {!form.id && <Campo rotulo="Vendedor principal"><input className={campoCls} value={form.contato || ""} onChange={(e) => setForm({ ...form, contato: e.target.value })} /></Campo>}
             <Campo rotulo="Telefone"><input className={campoCls} value={form.telefone || ""} onChange={(e) => setForm({ ...form, telefone: e.target.value })} /></Campo>
             <div className="md:col-span-2"><Campo rotulo="E-mail"><input type="email" className={campoCls} value={form.email || ""} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Campo></div>
             <div className="md:col-span-2"><Campo rotulo="Marcas que atende" dica="Separe por vírgula. Vira sugestão nos produtos dessas marcas."><input className={campoCls} value={form.marcas || ""} onChange={(e) => setForm({ ...form, marcas: e.target.value })} placeholder="SKF, NSK" /></Campo></div>
