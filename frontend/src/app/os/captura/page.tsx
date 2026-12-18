@@ -20,7 +20,7 @@ export default function Captura() {
       dias.recarregar(); exec.recarregar();
     });
   const recarregar = useCallback(() => { dias.recarregar(); exec.recarregar(); }, [dias.recarregar, exec.recarregar]); // eslint-disable-line react-hooks/exhaustive-deps
-  const planilha = (data: string, conta?: number) => acao.rodar(() => baixar("/os/captura/planilha", { params: { data, conta } }, `eventos_${data}.xlsx`));
+  const planilha = (data: string, conta?: number) => acao.rodar(() => baixar("/os/captura/planilha", { params: { data, conta } }, `eventos_${eu.perfil === "cotacao" ? "meus_" : ""}${data}.xlsx`));
 
   return (
     <>
@@ -35,7 +35,8 @@ export default function Captura() {
       </div>
 
       <div className="grid gap-4 xl:grid-cols-3">
-        <Cartao titulo="Planilha por data (últimos 60 dias)" className="xl:col-span-2">
+        <Cartao titulo={eu.perfil === "cotacao" ? "Seus eventos por data (últimos 60 dias)" : "Planilha por data (últimos 60 dias)"} className="xl:col-span-2">
+          {eu.perfil === "cotacao" && <p className="mb-3 text-[13px] text-[#667085]">A planilha traz só os eventos divididos para você, com todos os itens de cada um.</p>}
           <Estado erro={dias.erro} carregando={dias.carregando && !dias.dados} vazio={dias.dados && !dias.dados.dias.length && "Sem captura registrada no OS."}>
             <div className="max-h-[32rem] overflow-auto">
               <table className="w-full">
