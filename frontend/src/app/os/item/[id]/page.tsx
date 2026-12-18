@@ -121,7 +121,7 @@ export default function Ficha() {
                 <a href={linkCoupa(item.numero_evento)!} target="seven-coupa" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-[#00756D] hover:underline" title="Abrir o evento no Coupa da Vale (precisa estar logado no Coupa)">
                   {item.numero_evento}<ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /><span className="sr-only">abrir no Coupa</span>
                 </a>
-              ) : item.numero_evento}{d.itens_no_evento > 1 && <> (<Link href={`/os/evento/${encodeURIComponent(item.numero_evento)}`} className="font-medium text-[#00756D] hover:underline">ver os {d.itens_no_evento} itens do evento</Link>)</>} · {d.contas.map((c: J) => c.nome).join(" e ")}{item.linhas > 1 && ` · ${item.linhas} linhas deste produto no evento (quantidade somada)`}{item.responsavel && ` · em cotação por ${item.responsavel}`}</p>
+              ) : item.numero_evento} (<Link href={`/os/evento/${encodeURIComponent(item.numero_evento)}`} className="font-medium text-[#00756D] hover:underline">{d.itens_no_evento > 1 ? `ver os ${d.itens_no_evento} itens do evento` : "ver o evento"}</Link>) · {d.contas.map((c: J) => c.nome).join(" e ")}{item.linhas > 1 && ` · ${item.linhas} linhas deste produto no evento (quantidade somada)`}{item.responsavel && ` · em cotação por ${item.responsavel}`}</p>
             {coupaAberto && linkCoupa(item.numero_evento) && (
               <div className="mt-3 max-w-[640px] rounded-xl border border-[#D0D5DD] bg-white p-4 text-[14px]" role="region" aria-label="Abrir o evento no Coupa">
                 <p className="text-[#344054]">O Coupa só abre o evento com o login feito. Sem login, ele mostra &quot;Erro interno&quot; em vez da tela de entrada.</p>

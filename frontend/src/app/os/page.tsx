@@ -275,7 +275,14 @@ function Fila() {
                       <td className="py-4 pl-6 pr-4 align-top">
                                                 <Link prefetch={false} href={`/os/item/${i.id}`} onClick={(e) => e.stopPropagation()} className="text-[14px] font-semibold text-[#101828] hover:text-[#00756D]">{p.nome}</Link>
                         <div className="mt-1 text-[13px] text-[#667085]">{sub}</div>
-                        <div className="mt-0.5 text-[12px] text-[#98A2B3]">Evento {i.numero_evento} · {i.contas.map((x: number) => eu.nomeConta(x)).join(" e ")}{i.linhas > 1 && ` · ${i.linhas} linhas no evento`}</div>
+                        <div className="mt-1 text-[12px] text-[#98A2B3]">
+                          <Link prefetch={false} href={`/os/evento/${encodeURIComponent(i.numero_evento)}`} onClick={(e) => e.stopPropagation()}
+                            className="mr-1 inline-flex items-center rounded-md border border-[#D0D5DD] bg-white px-1.5 py-0.5 font-medium text-[#344054] hover:border-[#00A99D] hover:text-[#00756D]"
+                            title="Abrir o evento com todos os itens">
+                            Evento {i.numero_evento}{(i.itens_no_evento ?? 1) > 1 ? ` · ${i.itens_no_evento} itens` : " · item único"}
+                          </Link>
+                          {i.contas.map((x: number) => eu.nomeConta(x)).join(" e ")}{i.linhas > 1 && ` · ${i.linhas} linhas deste produto`}
+                        </div>
                       </td>
                       <td className="px-4 py-4 align-top text-[14px]">
                         {i.fornecedores ? <div className="font-semibold">{i.fornecedores} fornecedor{i.fornecedores > 1 ? "es" : ""} vinculado{i.fornecedores > 1 ? "s" : ""}</div>
