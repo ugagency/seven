@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { ArrowLeft, ExternalLink, Mail, Search } from "lucide-react";
-import { ANDAMENTOS, Aviso, FormDeclinio, SeletorContato, Botao, Campo, Cartao, Etiqueta, EtiquetaAba, Estado, NIVEIS, Rotulo, api, campoCls, diasAte, fmtData, fmtDataHora, fmtNum, fmtReais, linkCoupa, COUPA_LOGIN, abrirNoCoupa, td, textoPrazo, th, theadCls, tomAndamento, tomNivel, useAcao, useApi, useEu, type J } from "../../_lib";
+import { ANDAMENTOS, Aviso, FormDeclinio, SeletorContato, Botao, Campo, Cartao, Etiqueta, EtiquetaAba, Estado, NIVEIS, Rotulo, api, campoCls, diasAte, fmtData, fmtDataHora, fmtNum, fmtReais, linkCoupa, COUPA_LOGIN, abrirNoCoupa, VaiCotar, td, textoPrazo, th, theadCls, tomAndamento, tomNivel, useAcao, useApi, useEu, type J } from "../../_lib";
 
 const ALERTAS: Record<string, string> = {
   parece_total: "Parece valor total, não unitário",
@@ -122,7 +122,10 @@ export default function Ficha() {
                   {item.numero_evento}<ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /><span className="sr-only">abrir no Coupa</span>
                 </a>
               ) : item.numero_evento} (<Link href={`/os/evento/${encodeURIComponent(item.numero_evento)}`} className="font-medium text-[#00756D] hover:underline">{d.itens_no_evento > 1 ? `ver os ${d.itens_no_evento} itens do evento` : "ver o evento"}</Link>) · {d.contas.map((c: J) => c.nome).join(" e ")}{item.linhas > 1 && ` · ${item.linhas} linhas deste produto no evento (quantidade somada)`}{item.responsavel && ` · em cotação por ${item.responsavel}`}</p>
-            {coupaAberto && linkCoupa(item.numero_evento) && (
+            {coupaAberto && podeCotar && linkCoupa(item.numero_evento) && (
+              <VaiCotar numero={String(item.numero_evento)} contas={d.contas.map((c: J) => c.nome).join(" ou ")} onFechar={() => setCoupaAberto(false)} onFeito={tudo} />
+            )}
+            {coupaAberto && !podeCotar && linkCoupa(item.numero_evento) && (
               <div className="mt-3 max-w-[640px] rounded-xl border border-[#D0D5DD] bg-white p-4 text-[14px]" role="region" aria-label="Abrir o evento no Coupa">
                 <p className="text-[#344054]">O Coupa só abre o evento com o login feito. Sem login, ele mostra &quot;Erro interno&quot; em vez da tela de entrada.</p>
                 <div className="mt-3 flex flex-wrap items-center gap-2">

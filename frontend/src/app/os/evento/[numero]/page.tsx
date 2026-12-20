@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { ArrowLeft, ExternalLink, Mail, Search } from "lucide-react";
-import { ANDAMENTOS, Aviso, SeletorContato, Botao, Campo, Cartao, Etiqueta, EtiquetaAba, Estado, Titulo, api, campoCls, fmtData, fmtDataHora, fmtNum, linkCoupa, td, textoPrazo, th, theadCls, tomAndamento, useAcao, useApi, useEu, type J } from "../../_lib";
+import { ANDAMENTOS, Aviso, SeletorContato, Botao, Campo, Cartao, Etiqueta, EtiquetaAba, Estado, Titulo, api, campoCls, fmtData, fmtDataHora, fmtNum, linkCoupa, VaiCotar, td, textoPrazo, th, theadCls, tomAndamento, useAcao, useApi, useEu, type J } from "../../_lib";
 
 export default function Evento() {
   const { numero } = useParams<{ numero: string }>();
@@ -18,6 +18,7 @@ export default function Evento() {
   const achados = useApi<J>(buscaF.trim().length >= 2 ? "/os/fornecedores" : null, { busca: buscaF });
   const [rasc, setRasc] = useState<J | null>(null);
   const [feito, setFeito] = useState("");
+  const [vaiCotar, setVaiCotar] = useState(false);
 
   const d = ev.dados;
   if (!d) return <Estado erro={ev.erro} carregando={ev.carregando} />;
@@ -52,9 +53,12 @@ export default function Evento() {
       <div className="mt-4">
         <Titulo
           sub={<>{d.itens.length} ite{d.itens.length === 1 ? "m" : "ns"} · {d.contas.map((c: J) => c.nome).join(" e ")}{d.prazo && <> · encerra <span className="font-semibold">{fmtData(d.prazo)}</span> ({textoPrazo(d.prazo)})</>}</>}
-          acoes={linkCoupa(evento) && <a href={linkCoupa(evento)!} target="seven-coupa" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[14px] font-semibold text-[#00756D] hover:underline" title="Precisa estar logado no Coupa">Abrir no Coupa<ExternalLink className="h-4 w-4" aria-hidden /></a>}
+          acoes={linkCoupa(evento) && (eu.pode("cotacao.lancar")
+            ? <Botao type="button" aria-expanded={vaiCotar} onClick={() => setVaiCotar((v) => !v)}>Abrir no Coupa<ExternalLink className="ml-1.5 inline h-4 w-4" aria-hidden /></Botao>
+            : <a href={linkCoupa(evento)!} target="seven-coupa" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[14px] font-semibold text-[#00756D] hover:underline" title="Precisa estar logado no Coupa">Abrir no Coupa<ExternalLink className="h-4 w-4" aria-hidden /></a>)}
         >Evento {evento}</Titulo>
       </div>
+      {vaiCotar && <VaiCotar numero={evento} contas={d.contas.map((c: J) => c.nome).join(" ou ")} onFechar={() => setVaiCotar(false)} onFeito={ev.recarregar} />}
 
       <Cartao titulo="Itens do evento" semPadding>
         <div className="overflow-x-auto">

@@ -333,3 +333,57 @@ export function SeletorContato({ contatos, valor, ocupado, onTrocar }: { contato
     </label>
   );
 }
+
+// ---------- "Vai cotar?" ao abrir o evento no Coupa ----------
+// Quem abre o Coupa para responder confirma aqui: os itens marcados viram "Enviada ao Coupa". "So olhar" abre sem mudar nada.
+export function VaiCotar({ numero, contas, onFechar, onFeito }: { numero: string; contas?: string; onFechar: () => void; onFeito?: () => void }) {
+  const ev = useApi<J>(`/os/eventos/${encodeURIComponent(numero)}`);
+  const acao = useAcao();
+  const itens: J[] = ev.dados?.itens || [];
+  const abertos = itens.filter((i) => ["a_cotar", "em_cotacao"].includes(i.andamento) && !i.expirado);
+  const [marcados, setMarcados] = useState<number[] | null>(null);
+  const escolhidos = marcados ?? abertos.map((i) => i.id);
+  const link = linkCoupa(numero);
+  const alternar = (id: number) => setMarcados(escolhidos.includes(id) ? escolhidos.filter((x) => x !== id) : [...escolhidos, id]);
+  const sim = () => acao.rodar(async () => {
+    await api(`/os/eventos/${encodeURIComponent(numero)}/vai-cotar`, { metodo: "POST", corpo: { item_ids: escolhidos } });
+    if (link) abrirNoCoupa(link);
+    onFeito?.();
+    onFechar();
+  });
+  return (
+    <div className="mt-3 max-w-[680px] rounded-xl border border-[#D0D5DD] bg-white p-4 text-[14px]" role="dialog" aria-label={`Vai cotar o evento ${numero}?`}>
+      <div className="text-[15px] font-semibold text-[#101828]">Vai cotar o evento {numero}?</div>
+      <p className="mt-1 text-[13px] text-[#667085]">Com o Sim, os itens marcados ficam como Enviada ao Coupa. Desmarque o que não for cotar.</p>
+      {ev.carregando && !ev.dados ? <p className="mt-3 text-[13px] text-[#667085]">Carregando os itens do evento...</p> : (
+        <ul className="mt-3 space-y-1.5">
+          {itens.map((i) => {
+            const aberto = abertos.some((a) => a.id === i.id);
+            return (
+              <li key={i.id}>
+                <label className={`flex items-start gap-2 ${aberto ? "" : "text-[#98A2B3]"}`}>
+                  <input type="checkbox" className="mt-1" disabled={!aberto} checked={aberto && escolhidos.includes(i.id)} onChange={() => alternar(i.id)} />
+                  <span>{i.nome}{i.fabricante ? ` · ${i.fabricante}` : ""} · {fmtNum(i.quantidade)} {(i.unidade || "").split("-")[0].toLowerCase()}
+                    {!aberto && ` (${i.expirado ? "expirada" : ANDAMENTOS[i.andamento]})`}</span>
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {acao.erro && <div className="mt-3"><Aviso tom="ruim">{acao.erro}</Aviso></div>}
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Botao type="button" variante="primario" disabled={acao.ocupado || !escolhidos.length} onClick={sim}>
+          Sim, vou cotar {escolhidos.length} {escolhidos.length === 1 ? "item" : "itens"}
+        </Botao>
+        {link && <Botao type="button" onClick={() => { abrirNoCoupa(link); onFechar(); }}>Não, só olhar</Botao>}
+        <Botao type="button" variante="texto" onClick={onFechar}>Cancelar</Botao>
+      </div>
+      <p className="mt-3 text-[12px] text-[#667085]">
+        O Coupa só abre o evento com o login feito. Sem login, ele mostra &quot;Erro interno&quot;.{" "}
+        <button type="button" className="font-medium text-[#00756D] hover:underline" onClick={() => abrirNoCoupa(COUPA_LOGIN)}>Entrar no Coupa</button>
+        {contas ? ` com a conta de ${contas}` : ""}, depois volte e confirme.
+      </p>
+    </div>
+  );
+}
