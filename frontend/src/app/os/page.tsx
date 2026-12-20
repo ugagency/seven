@@ -158,6 +158,8 @@ function Fila() {
   const [selecionados, setSelecionados] = useState<number[]>([]);
   const [tocouResponsavel, setTocouResponsavel] = useState(!!sp.get("responsavel"));
   const podeDistribuir = eu.pode("fila.distribuir");
+  const podeLote = eu.pode("fornecedor.vincular");
+  const podeSelecionar = podeDistribuir || podeLote;
   const podeLancar = eu.pode("cotacao.lancar");
   const equipe = useApi<J>(podeDistribuir ? "/os/equipe" : null);
   const [busca, setBusca] = useState(f.busca);
@@ -242,6 +244,7 @@ function Fila() {
       )}
 
       {podeDistribuir && <PainelDistribuicao selecionados={selecionados} filtros={f} aoTerminar={recarregarTudo} />}
+      {podeLote && selecionados.length > 0 && <PainelLote key={selecionados.join(",")} selecionados={selecionados} aoTerminar={recarregarTudo} />}
       <div className="mt-2 overflow-hidden rounded-xl border border-[#EAECF0] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04),0_1px_3px_rgba(16,24,40,0.05)]">
         <div role="tablist" aria-label="Abas da fila" className="flex flex-wrap gap-1 border-b border-[#F0F2F5] px-3 py-2.5">
           {[["", "Todos"], ...Object.entries(ABAS)].map(([k, rot]) => {
@@ -260,7 +263,7 @@ function Fila() {
           <Estado erro={erro} carregando={carregando && !dados} vazio={dados && !dados.itens.length && "Nenhum item com esses filtros."}>
             <table className="w-full min-w-[920px] border-collapse">
               <thead className={theadCls}>
-                <tr>{podeDistribuir && <th className={`${th} w-10`}><span className="sr-only">Selecionar</span><input type="checkbox" aria-label="Selecionar todos da página" checked={!!dados?.itens.length && dados.itens.every((i: J) => selecionados.includes(i.id))} onChange={(e) => setSelecionados(e.target.checked ? dados!.itens.map((i: J) => i.id) : [])} /></th>}<th className={th}>Item</th><th className={th}>O que já sabemos</th><th className={th}>Encerra</th><th className={th}>Estado</th>{comValor && <th className={`${th} whitespace-nowrap text-right`}>Valor est.</th>}</tr>
+                <tr>{podeSelecionar && <th className={`${th} w-10`}><span className="sr-only">Selecionar</span><input type="checkbox" aria-label="Selecionar todos da página" checked={!!dados?.itens.length && dados.itens.every((i: J) => selecionados.includes(i.id))} onChange={(e) => setSelecionados(e.target.checked ? dados!.itens.map((i: J) => i.id) : [])} /></th>}<th className={th}>Item</th><th className={th}>O que já sabemos</th><th className={th}>Encerra</th><th className={th}>Estado</th>{comValor && <th className={`${th} whitespace-nowrap text-right`}>Valor est.</th>}</tr>
               </thead>
               <tbody className={carregando ? "opacity-60" : ""}>
                 {dados?.itens.map((i: J, n: number) => {
@@ -274,7 +277,7 @@ function Fila() {
                     <Fragment key={i.id}>
                     {abreEvento && (
                       <tr className="border-b border-[#EAECF0] bg-[#F8F9FB]">
-                        {podeDistribuir && <td className="py-2 pl-4"><input type="checkbox" aria-label={`Selecionar os itens do evento ${i.numero_evento}`}
+                        {podeSelecionar && <td className="py-2 pl-4"><input type="checkbox" aria-label={`Selecionar os itens do evento ${i.numero_evento}`}
                           checked={doEvento.every((x) => selecionados.includes(x.id))}
                           onChange={(e) => setSelecionados(e.target.checked ? [...new Set([...selecionados, ...doEvento.map((x) => x.id)])] : selecionados.filter((x) => !doEvento.some((y) => y.id === x)))} /></td>}
                         <td colSpan={comValor ? 5 : 4} className="py-2 pl-6 pr-4 text-[13px]">
@@ -285,7 +288,7 @@ function Fila() {
                       </tr>
                     )}
                     <tr onClick={() => router.push(`/os/item/${i.id}`)} className={`cursor-pointer border-b border-[#F0F2F5] last:border-0 hover:bg-[#F8F9FB] ${selecionados.includes(i.id) ? "bg-[#F0FAF9]" : ""}`}>
-                      {podeDistribuir && <td className="py-4 pl-4 align-top" onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Selecionar ${i.produto.nome}`} checked={selecionados.includes(i.id)} onChange={() => marcar(i.id)} /></td>}
+                      {podeSelecionar && <td className="py-4 pl-4 align-top" onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Selecionar ${i.produto.nome}`} checked={selecionados.includes(i.id)} onChange={() => marcar(i.id)} /></td>}
                       <td className="py-4 pl-6 pr-4 align-top">
                                                 <Link prefetch={false} href={`/os/item/${i.id}`} onClick={(e) => e.stopPropagation()} className="text-[14px] font-semibold text-[#101828] hover:text-[#00756D]">{p.nome}</Link>
                         <div className="mt-1 text-[13px] text-[#667085]">{sub}</div>
@@ -319,7 +322,7 @@ function Fila() {
                       </td>
                       {comValor && <td className="whitespace-nowrap px-5 py-4 text-right align-top text-[14px] font-semibold tabular-nums">{i.valor_estimado != null ? fmtReais(i.valor_estimado) : <span className="font-normal text-[#98A2B3]">–</span>}</td>}
                     </tr>
-                    {f.lancamento && <LinhaLancamento item={i} colunas={4 + (comValor ? 1 : 0) + (podeDistribuir ? 1 : 0)} aoSalvar={recarregarTudo} />}
+                    {f.lancamento && <LinhaLancamento item={i} colunas={4 + (comValor ? 1 : 0) + (podeSelecionar ? 1 : 0)} aoSalvar={recarregarTudo} />}
                     </Fragment>
                   );
                 })}
@@ -339,6 +342,71 @@ function Fila() {
         </div>
       )}
     </>
+  );
+}
+
+// Pedido de cotacao em lote: os itens marcados viram um e-mail por fornecedor vinculado, com todos os itens dele.
+function PainelLote({ selecionados, aoTerminar }: { selecionados: number[]; aoTerminar: () => void }) {
+  const acao = useAcao();
+  const [prev, setPrev] = useState<J | null>(null);
+  const [marcados, setMarcados] = useState<number[]>([]);
+  const [aberto, setAberto] = useState<number | null>(null);
+  const [feito, setFeito] = useState<J[] | null>(null);
+  const ver = () => acao.rodar(async () => {
+    const r = await api("/os/lote/pedidos", { metodo: "POST", corpo: { item_ids: selecionados } });
+    setPrev(r); setFeito(null); setMarcados(r.rascunhos.filter((x: J) => x.para).map((x: J) => x.fornecedor_id));
+  });
+  const registrar = () => acao.rodar(async () => {
+    const r = await api("/os/lote/pedidos", { metodo: "POST", corpo: { item_ids: selecionados, registrar: true, fornecedor_ids: marcados } });
+    setFeito(r.registrados); aoTerminar();
+  });
+  const mailto = (x: J) => `mailto:${encodeURIComponent(x.para || "")}?subject=${encodeURIComponent(x.assunto)}&body=${encodeURIComponent(x.texto)}`;
+  const res = (fid: number) => feito?.find((y) => y.fornecedor_id === fid);
+  if (!prev) return (
+    <div className="mb-2 flex flex-wrap items-center gap-2 rounded-xl border border-[#EAECF0] bg-white p-3 text-[14px]">
+      <span className="font-semibold text-[#101828]">Pedido de cotação em lote</span>
+      <span className="text-[#667085]">{selecionados.length} item(ns) marcados viram um e-mail por fornecedor, com todos os itens que ele atende.</span>
+      <Botao variante="primario" disabled={acao.ocupado} onClick={ver}>Montar os e-mails</Botao>
+      {acao.erro && <Aviso tom="ruim">{acao.erro}</Aviso>}
+    </div>
+  );
+  return (
+    <div className="mb-2 rounded-xl border border-[#EAECF0] bg-white p-3 text-[14px]">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-semibold text-[#101828]">Pedido de cotação em lote</span>
+        <span className="text-[#667085]">{prev.rascunhos.length} fornecedor(es) para {selecionados.length} item(ns){prev.envio_direto ? " · o sistema envia" : " · registra e você abre cada e-mail"}</span>
+        <Botao variante="texto" onClick={() => { setPrev(null); setFeito(null); }}>Fechar</Botao>
+      </div>
+      {acao.erro && <div className="mt-2"><Aviso tom="ruim">{acao.erro}</Aviso></div>}
+      <table className="mt-2 w-full">
+        <thead className={theadCls}><tr><th className={`${th} w-10`}><span className="sr-only">Incluir</span></th><th className={th}>Fornecedor</th><th className={th}>Para</th><th className={th}>Itens</th><th className={th}></th></tr></thead>
+        <tbody>
+          {prev.rascunhos.map((x: J) => {
+            const r = res(x.fornecedor_id);
+            return (
+              <Fragment key={x.fornecedor_id}>
+                <tr className="border-t border-[#F0F2F5]">
+                  <td className="py-2 pl-4"><input type="checkbox" aria-label={`Incluir ${x.fornecedor}`} disabled={!!feito || (prev.envio_direto && !x.para)}
+                    checked={marcados.includes(x.fornecedor_id)} onChange={() => setMarcados(marcados.includes(x.fornecedor_id) ? marcados.filter((y) => y !== x.fornecedor_id) : [...marcados, x.fornecedor_id])} /></td>
+                  <td className="px-4 py-2 font-medium">{x.fornecedor}</td>
+                  <td className="px-4 py-2 text-[#344054]">{x.para || <span className="text-[#B42318]">sem e-mail</span>}</td>
+                  <td className="px-4 py-2">{x.item_ids.length}</td>
+                  <td className="px-4 py-2 text-right">
+                    {r ? (r.ok ? (r.enviado ? <span className="text-[#067647]">Enviado</span> : <a className="font-semibold text-[#00756D] hover:underline" href={mailto(x)}>Registrado: abrir o e-mail</a>)
+                      : <span className="text-[#B42318]">{r.erro}</span>)
+                      : <Botao variante="texto" onClick={() => setAberto(aberto === x.fornecedor_id ? null : x.fornecedor_id)}>{aberto === x.fornecedor_id ? "Esconder texto" : "Ver texto"}</Botao>}
+                  </td>
+                </tr>
+                {aberto === x.fornecedor_id && <tr><td colSpan={5} className="px-4 pb-3"><div className="text-[13px] font-semibold">{x.assunto}</div><pre className="mono mt-1 whitespace-pre-wrap rounded-lg bg-[#F8F9FB] p-3 text-[12.5px]">{x.texto}</pre></td></tr>}
+              </Fragment>
+            );
+          })}
+        </tbody>
+      </table>
+      {prev.sem_fornecedor.length > 0 && <p className="mt-2 text-[13px] text-[#B54708]">{prev.sem_fornecedor.length} item(ns) sem fornecedor vinculado ficaram de fora: {prev.sem_fornecedor.slice(0, 5).map((i: J) => i.nome).join("; ")}{prev.sem_fornecedor.length > 5 ? "..." : ""}</p>}
+      {!feito && <div className="mt-3"><Botao variante="primario" disabled={acao.ocupado || !marcados.length} onClick={registrar}>
+        {prev.envio_direto ? `Enviar ${marcados.length} e-mail(s)` : `Registrar ${marcados.length} pedido(s)`}</Botao></div>}
+    </div>
   );
 }
 
