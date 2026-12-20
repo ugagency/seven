@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, Suspense, useEffect, useState } from "react";
 import { Download, Search, SlidersHorizontal } from "lucide-react";
-import { ABAS, ANDAMENTOS, Aviso, Botao, COR_ABA, FormDeclinio, api, Etiqueta, EtiquetaAba, Estado, Rotulo, Titulo, baixar, campoCls, diasAte, fmtNum, fmtReais, th, theadCls, tomAndamento, useAcao, useApi, useEu, type J } from "./_lib";
+import { ABAS, ANDAMENTOS, Aviso, Botao, COR_ABA, FormDeclinio, api, Etiqueta, EtiquetaAba, Estado, Rotulo, Titulo, baixar, campoCls, diasAte, fmtData, fmtNum, fmtReais, th, theadCls, tomAndamento, useAcao, useApi, useEu, type J } from "./_lib";
 
 const daqui = (dias: number) => new Date(Date.now() + dias * 86400000).toISOString().slice(0, 10);
 const dataCurta = (v?: string | null) => (v ? new Date(v + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "sem prazo");
@@ -150,7 +150,7 @@ function Fila() {
     prazo_ate: sp.get("prazo_ate") || (sp.get("prazo") === "48h" ? daqui(2) : ""),
     capturado_de: "",
     sem_fornecedor: sp.get("sem_fornecedor") === "1",
-    ordem: sp.get("ordem") === "valor" && eu.pode("valor_aberto.ver") ? "valor" : "prazo",
+    ordem: sp.get("ordem") === "valor" && eu.pode("valor_aberto.ver") ? "valor" : ["evento", "recorrencia", "recentes"].includes(sp.get("ordem") || "") ? sp.get("ordem")! : "prazo",
     responsavel: sp.get("responsavel") || "",
     lancamento: false,
     pagina: 1,
@@ -209,7 +209,7 @@ function Fila() {
           <option value="">Prazo: qualquer</option><option value={daqui(0)}>Encerra hoje</option><option value={daqui(2)}>Em até 48h</option><option value={daqui(7)}>Em até 7 dias</option>
         </select>
         <select aria-label="Ordenar por" className={campoCls} style={{ width: 180 }} value={f.ordem} onChange={(e) => muda({ ordem: e.target.value })}>
-          <option value="prazo">Ordenar: prazo</option><option value="recorrencia">Ordenar: recorrência</option><option value="recentes">Ordenar: capturados por último</option>
+          <option value="evento">Agrupar por evento</option><option value="prazo">Ordenar: prazo</option><option value="recorrencia">Ordenar: recorrência</option><option value="recentes">Ordenar: capturados por último</option>
           {comValor && <option value="valor">Ordenar: valor estimado</option>}
         </select>
         <select aria-label="Responsável" className={campoCls} style={{ width: 200 }} value={f.responsavel} onChange={(e) => { setTocouResponsavel(true); muda({ responsavel: e.target.value }); }}>
@@ -263,13 +263,27 @@ function Fila() {
                 <tr>{podeDistribuir && <th className={`${th} w-10`}><span className="sr-only">Selecionar</span><input type="checkbox" aria-label="Selecionar todos da página" checked={!!dados?.itens.length && dados.itens.every((i: J) => selecionados.includes(i.id))} onChange={(e) => setSelecionados(e.target.checked ? dados!.itens.map((i: J) => i.id) : [])} /></th>}<th className={th}>Item</th><th className={th}>O que já sabemos</th><th className={th}>Encerra</th><th className={th}>Estado</th>{comValor && <th className={`${th} whitespace-nowrap text-right`}>Valor est.</th>}</tr>
               </thead>
               <tbody className={carregando ? "opacity-60" : ""}>
-                {dados?.itens.map((i: J) => {
+                {dados?.itens.map((i: J, n: number) => {
+                  const abreEvento = f.ordem === "evento" && (n === 0 || dados.itens[n - 1].numero_evento !== i.numero_evento);
+                  const doEvento: J[] = abreEvento ? dados.itens.filter((x: J) => x.numero_evento === i.numero_evento) : [];
                   const d = diasAte(i.prazo);
                   const urgente = d !== null && d <= 2 && !i.expirado;
                   const p = i.produto;
                   const sub = [[p.fabricante, p.referencia].filter(Boolean).join(" / "), p.codigos[0] && `${p.codigos[0]}${p.codigos.length > 1 ? ` +${p.codigos.length - 1} códigos` : ""}`, i.uf, `${fmtNum(i.quantidade)} ${(i.unidade || "").split("-")[0].toLowerCase()}`].filter(Boolean).join(" · ");
                   return (
                     <Fragment key={i.id}>
+                    {abreEvento && (
+                      <tr className="border-b border-[#EAECF0] bg-[#F8F9FB]">
+                        {podeDistribuir && <td className="py-2 pl-4"><input type="checkbox" aria-label={`Selecionar os itens do evento ${i.numero_evento}`}
+                          checked={doEvento.every((x) => selecionados.includes(x.id))}
+                          onChange={(e) => setSelecionados(e.target.checked ? [...new Set([...selecionados, ...doEvento.map((x) => x.id)])] : selecionados.filter((x) => !doEvento.some((y) => y.id === x)))} /></td>}
+                        <td colSpan={comValor ? 5 : 4} className="py-2 pl-6 pr-4 text-[13px]">
+                          <Link prefetch={false} href={`/os/evento/${encodeURIComponent(i.numero_evento)}`} className="font-semibold text-[#101828] hover:text-[#00756D]">Evento {i.numero_evento}</Link>
+                          <span className="text-[#667085]"> · {(i.itens_no_evento ?? 1) > 1 ? `${i.itens_no_evento} itens${doEvento.length < (i.itens_no_evento ?? 1) ? ` (${doEvento.length} nesta lista)` : ""}` : "item único"}
+                            {doEvento.some((x) => x.prazo) && ` · encerra ${fmtData(doEvento.map((x) => x.prazo).filter(Boolean).sort()[0])}`}</span>
+                        </td>
+                      </tr>
+                    )}
                     <tr onClick={() => router.push(`/os/item/${i.id}`)} className={`cursor-pointer border-b border-[#F0F2F5] last:border-0 hover:bg-[#F8F9FB] ${selecionados.includes(i.id) ? "bg-[#F0FAF9]" : ""}`}>
                       {podeDistribuir && <td className="py-4 pl-4 align-top" onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Selecionar ${i.produto.nome}`} checked={selecionados.includes(i.id)} onChange={() => marcar(i.id)} /></td>}
                       <td className="py-4 pl-6 pr-4 align-top">
