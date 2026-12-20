@@ -48,7 +48,17 @@ function Vendedores({ fid, contatos, pode, aoMudar }: { fid: number; contatos: J
 export default function Fornecedores() {
   const eu = useEu();
   const pode = eu.pode("fornecedor.vincular");
-  const [f, setF] = useState({ busca: "", marca: "", inativos: false });
+  const [f, setF] = useState({ busca: "", marca: "", inativos: false, com_contato: false, ordem: "nome", desc: false });
+  // clicar no cabecalho ordena; clicar de novo inverte
+  const ordenar = (ordem: string, descPadrao = false) => setF({ ...f, ordem, desc: f.ordem === ordem ? !f.desc : descPadrao });
+  const Cab = ({ ordem, rotulo, descPadrao = false }: { ordem: string; rotulo: string; descPadrao?: boolean }) => (
+    <th className={th} aria-sort={f.ordem === ordem ? (f.desc ? "descending" : "ascending") : "none"}>
+      <button type="button" title={f.ordem === ordem ? (f.desc ? "Do maior para o menor (clique para inverter)" : "Do menor para o maior (clique para inverter)") : `Ordenar por ${rotulo.toLowerCase()}`}
+        className={`hover:text-[#00756D] ${f.ordem === ordem ? "text-[#00756D] underline underline-offset-4" : ""}`} onClick={() => ordenar(ordem, descPadrao)}>
+        {rotulo}{f.ordem === ordem ? (ordem === "nome" ? (f.desc ? " (Z a A)" : " (A a Z)") : (f.desc ? " (maior primeiro)" : " (menor primeiro)")) : ""}
+      </button>
+    </th>
+  );
   const [busca, setBusca] = useState("");
   const { dados, erro, carregando, recarregar } = useApi<J>("/os/fornecedores", f);
   const [form, setForm] = useState<J | null>(null);
@@ -74,6 +84,7 @@ export default function Fornecedores() {
           <option value="">Todas as marcas</option>
           {(dados?.marcas || []).map((m: string) => <option key={m}>{m}</option>)}
         </select>
+        <label className="flex items-center gap-2 text-[14px] text-[#344054]"><input type="checkbox" checked={f.com_contato} onChange={(e) => setF({ ...f, com_contato: e.target.checked })} /> Só com contato</label>
         <label className="flex items-center gap-2 text-[14px] text-[#344054]"><input type="checkbox" checked={f.inativos} onChange={(e) => setF({ ...f, inativos: e.target.checked })} /> Mostrar inativos</label>
         <Botao type="submit">Buscar</Botao>
       </form>
@@ -110,7 +121,7 @@ export default function Fornecedores() {
       <div className="overflow-x-auto rounded-xl border border-[#EAECF0] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04),0_1px_3px_rgba(16,24,40,0.05)]">
         <Estado erro={erro} carregando={carregando && !dados} vazio={dados && !dados.fornecedores.length && "Nenhum fornecedor cadastrado com esse filtro. A base da Seven ainda não foi importada; cadastre aqui ou pela ficha do item."}>
           <table className="w-full min-w-[760px]">
-            <thead className="border-b border-[#EAECF0] bg-[#F8F9FB]"><tr><th className={th}>Fornecedor</th><th className={th}>Contato</th><th className={th}>Marcas</th><th className={th}>Produtos</th><th className={th}>Taxa de vitória</th><th className={th}></th></tr></thead>
+            <thead className="border-b border-[#EAECF0] bg-[#F8F9FB]"><tr><Cab ordem="nome" rotulo="Fornecedor" /><Cab ordem="contatos" rotulo="Contato" descPadrao /><th className={th}>Marcas</th><Cab ordem="produtos" rotulo="Produtos" descPadrao /><Cab ordem="ganhas" rotulo="Taxa de vitória" descPadrao /><th className={th}></th></tr></thead>
             <tbody>
               {dados?.fornecedores.map((x: J) => (
                 <tr key={x.id} className="border-b border-[#F0F2F5] last:border-0">
