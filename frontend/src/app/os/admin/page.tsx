@@ -11,7 +11,7 @@ function Usuarios() {
   const us = useApi<J[]>("/os/admin/usuarios");
   const contas = useApi<J[]>("/os/admin/contas");
   const acao = useAcao();
-  const vazio = { email: "", nome: "", perfil: "cotacao", contas: [] as number[], ativo: true, convite: "link" };
+  const vazio = { email: "", nome: "", nome_real: "", perfil: "cotacao", contas: [] as number[], ativo: true, convite: "link" };
   const [novo, setNovo] = useState<J>(vazio);
   const [criado, setCriado] = useState<J | null>(null);
   const [copiado, setCopiado] = useState(false);
@@ -29,7 +29,10 @@ function Usuarios() {
               <tbody>
                 {(us.dados || []).map((u) => (
                   <tr key={u.user_id} className="border-t border-[#F0F2F5]">
-                    <td className={td}><div className="font-medium">{u.nome || "(sem nome)"}</div><div className="text-[12px] text-[#667085]">{u.email}</div></td>
+                    <td className={td}><div className="font-medium">{u.nome || "(sem nome)"}</div><div className="text-[12px] text-[#667085]">{u.email}</div>
+                      <input aria-label={`Nome real de ${u.nome || u.email}`} title="Só o administrador vê. Na tela e na TV aparece o nome do acesso." placeholder="Nome real (só o admin vê)"
+                        className="mt-1 w-full max-w-[220px] rounded-md border border-[#EAECF0] px-2 py-1 text-[12px]" defaultValue={u.nome_real || ""} disabled={acao.ocupado}
+                        onBlur={(e) => { if (e.target.value.trim() !== (u.nome_real || "")) alterar(u.user_id, { nome_real: e.target.value.trim() }); }} /></td>
                     <td className={td}>
                       <select aria-label={`Perfil de ${u.email}`} className={campoCls} disabled={u.user_id === eu.id || acao.ocupado} value={u.perfil} onChange={(e) => alterar(u.user_id, { perfil: e.target.value })}>
                         {Object.entries(PERFIS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -59,6 +62,7 @@ function Usuarios() {
         <form onSubmit={(e) => { e.preventDefault(); setCriado(null); setCopiado(false); acao.rodar(async () => { const r = await api<J>("/os/admin/usuarios", { metodo: "POST", corpo: novo }); setCriado(r); setNovo(vazio); us.recarregar(); }); }} className="grid gap-4 md:grid-cols-4">
           <Campo rotulo="E-mail"><input required type="email" className={campoCls} value={novo.email} onChange={(e) => setNovo({ ...novo, email: e.target.value })} /></Campo>
           <Campo rotulo="Nome"><input className={campoCls} value={novo.nome} onChange={(e) => setNovo({ ...novo, nome: e.target.value })} /></Campo>
+          <Campo rotulo="Nome real (só o admin vê)"><input className={campoCls} value={novo.nome_real} onChange={(e) => setNovo({ ...novo, nome_real: e.target.value })} /></Campo>
           <Campo rotulo="Perfil"><select className={campoCls} value={novo.perfil} onChange={(e) => setNovo({ ...novo, perfil: e.target.value })}>{Object.entries(PERFIS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Campo>
           <div><span className="mb-1.5 block text-[13px] font-medium text-[#667085]">CNPJs</span><div className="flex flex-wrap gap-3 py-2">{ativas.map((c) => <label key={c.id} className="flex items-center gap-1.5 text-[14px]"><input type="checkbox" checked={novo.contas.includes(c.id)} onChange={() => setNovo({ ...novo, contas: troca(novo.contas, c.id) })} /> {c.nome}</label>)}</div></div>
           <fieldset className="md:col-span-3">
