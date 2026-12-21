@@ -119,7 +119,7 @@ function PainelDistribuicao({ selecionados, filtros, aoTerminar }: { selecionado
       )}
       {auto && (
         <div className="mt-3 border-t border-[#B2DDD9] pt-3">
-          <p className="text-[13px] text-[#344054]">Os itens a cotar ainda não encerrados{filtros.aba ? ", da aba atual" : ""}{filtros.conta ? ", do CNPJ filtrado" : ""} são divididos por marca: no mesmo dia, toda a marca fica com a mesma pessoa (item sem marca fica junto com o seu evento). Marca nova do dia vai para quem está com menos itens hoje, evitando quem ficou com ela ontem. Cada item só vai para quem tem acesso à filial dele. As pessoas marcadas viram a equipe do dia: o que o robô capturar depois segue a mesma regra sozinho.</p>
+          <p className="text-[13px] text-[#344054]">Os itens a cotar ainda não encerrados{filtros.aba ? ", da aba atual" : ""}{filtros.conta ? ", do CNPJ filtrado" : ""} são divididos por evento: cada evento vai inteiro para uma pessoa, escolhida pela marca com mais itens nele. No mesmo dia, eventos da mesma marca ficam com a mesma pessoa; marca nova do dia vai para quem está com menos itens hoje, evitando quem ficou com ela ontem. Cada item só vai para quem tem acesso à filial dele. As pessoas marcadas viram a equipe do dia: o que o robô capturar depois segue a mesma regra sozinho.</p>
           <div className="mt-2 flex flex-wrap gap-3">
             {equipe.map((p) => (
               <label key={p.user_id} className="flex items-center gap-2"><input type="checkbox" checked={escolhidos.includes(p.user_id)} onChange={() => setEscolhidos(escolhidos.includes(p.user_id) ? escolhidos.filter((x) => x !== p.user_id) : [...escolhidos, p.user_id])} /> {p.nome}</label>
