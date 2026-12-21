@@ -252,7 +252,7 @@ function ModoTV({ conta, onSair }: { conta: string; onSair: () => void }) {
   const metaEquipe = metas.apresentadas_hoje_min ?? null;
   const nomeMesAtual = m.mes ? NOME_MES[Number(m.mes.slice(5)) - 1] : "";
   const dataHoje = d?.agora ? new Date(d.agora).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }) : "";
-  const abas = [{ i: 0, t: "Equipe no mês" }, { i: 1, t: "Hoje" }, { i: 2, t: "Cotadores" }];
+  const abas = [{ i: 0, t: "Mês" }, { i: 1, t: "Hoje" }, { i: 2, t: "Equipe" }];
   const abaAtiva = s >= 2 ? 2 : s;
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 50, background: TV.fundo, overflow: "hidden" }}>
@@ -327,7 +327,7 @@ function ModoTV({ conta, onSair }: { conta: string; onSair: () => void }) {
             <section style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 22, flex: 1, minHeight: 0 }}>
               <CartaoTV style={{ gridColumn: "span 2" }}><div style={{ marginBottom: 18 }}><TituloCartao t="Linhas por status no mês" /></div><BarrasStatus itens={statusLinhas} /></CartaoTV>
               <CartaoTV>
-                <div style={{ marginBottom: 10 }}><TituloCartao t="Cotadores no mês" /></div>
+                <div style={{ marginBottom: 10 }}><TituloCartao t="Equipe no mês" /></div>
                 {pessoas.slice(0, 4).map((p, i) => (
                   <div key={p.user_id} style={{ display: "flex", alignItems: "center", gap: 14, padding: "12px 0", borderBottom: `1px solid ${TV.trilho}` }}>
                     <div style={{ width: 50, height: 50, borderRadius: "50%", background: corPessoa(i), color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 18 }}>{iniciais(p.nome)}</div>
