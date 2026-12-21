@@ -63,7 +63,7 @@ function Serie({ serie }: { serie: J[] }) {
 }
 
 /** Modo TV: tela cheia para a parede da equipe, nas cores da Seven. Desenhada em 1920x1080 e escalada para a tela.
- * Os slides passam sozinhos a cada 15 s (equipe no mês, hoje e um por cotador), os dados atualizam a cada minuto
+ * Os slides passam sozinhos a cada 15 s (mês, hoje e equipe), os dados atualizam a cada minuto
  * e os alertas seguem as metas do Admin. */
 const TV = { fundo: "#ECEEF3", azul: "#21224E", azulMedio: "#5B67B8", azulClaro: "#9AA2D6", azulPalido: "#DFE2F4", trilho: "#EEF0F6", amarelo: "#F5C842", vermelho: "#F97066", texto: "#15162E", suave: "#5D637A", fraco: "#8A90A6" };
 const FONTE_TV = "'Plus Jakarta Sans', system-ui, sans-serif";
@@ -335,7 +335,7 @@ function ModoTV({ conta, onSair }: { conta: string; onSair: () => void }) {
                     <div style={{ fontSize: 26, fontWeight: 700 }}>{pct(p.pct_apresentado)}</div>
                   </div>
                 ))}
-                {!pessoas.length && <div style={{ fontSize: 17, color: TV.suave }}>Distribua os itens na fila para ver cada cotador.</div>}
+                {!pessoas.length && <div style={{ fontSize: 17, color: TV.suave }}>Distribua os itens na fila para ver cada pessoa da equipe.</div>}
               </CartaoTV>
               <CartaoTV escuro>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><TituloCartao t="Alertas" claro /><div style={{ fontSize: 40 }}>{d.alertas?.length || 0}</div></div>
@@ -399,7 +399,7 @@ function ModoTV({ conta, onSair }: { conta: string; onSair: () => void }) {
             <CartaoTV style={{ flex: 1, minHeight: 0, padding: "24px 30px" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 19 }}>
                 <thead><tr style={{ color: TV.suave, fontSize: 15, textAlign: "left" }}>
-                  {["Cotador", "Apresentadas hoje", "Declinadas hoje", "Em aberto", "Encerram hoje", "Apresentado no mês"].map((t, i) => <th key={t} style={{ padding: "0 0 10px", fontWeight: 500, textAlign: i ? "right" : "left" }}>{t}</th>)}
+                  {["Equipe", "Apresentadas hoje", "Declinadas hoje", "Em aberto", "Encerram hoje", "Apresentado no mês"].map((t, i) => <th key={t} style={{ padding: "0 0 10px", fontWeight: 500, textAlign: i ? "right" : "left" }}>{t}</th>)}
                 </tr></thead>
                 <tbody>
                   {pessoas.slice(0, 4).map((p, i) => (
@@ -412,7 +412,7 @@ function ModoTV({ conta, onSair }: { conta: string; onSair: () => void }) {
                       <td style={{ textAlign: "right", paddingRight: 12, borderRadius: "0 16px 16px 0" }}>{pct(p.pct_apresentado)}</td>
                     </tr>
                   ))}
-                  {!pessoas.length && <tr><td colSpan={6} style={{ padding: 14, color: TV.suave }}>Nenhum item atribuído ainda: distribua na fila para ver cada cotador.</td></tr>}
+                  {!pessoas.length && <tr><td colSpan={6} style={{ padding: 14, color: TV.suave }}>Nenhum item atribuído ainda: distribua na fila para ver cada pessoa da equipe.</td></tr>}
                 </tbody>
               </table>
             </CartaoTV>
