@@ -352,14 +352,23 @@ function PainelLote({ selecionados, aoTerminar }: { selecionados: number[]; aoTe
   const [marcados, setMarcados] = useState<number[]>([]);
   const [aberto, setAberto] = useState<number | null>(null);
   const [feito, setFeito] = useState<J[] | null>(null);
-  const ver = () => acao.rodar(async () => {
-    const r = await api("/os/lote/pedidos", { metodo: "POST", corpo: { item_ids: selecionados } });
-    setPrev(r); setFeito(null); setMarcados(r.rascunhos.filter((x: J) => x.para).map((x: J) => x.fornecedor_id));
+  // padrao: o e-mail leva todos os itens marcados; desligado, cada fornecedor recebe so os itens que atende
+  const [todos, setTodos] = useState(true);
+  const [extras, setExtras] = useState<J[]>([]);
+  const [busca, setBusca] = useState("");
+  const achados = useApi<J>(busca.trim().length >= 3 ? "/os/fornecedores" : null, { busca: busca.trim(), com_contato: true });
+  const corpo = (mais: J = {}) => ({ item_ids: selecionados, todos_itens: todos, extra_fornecedor_ids: extras.map((x) => x.id), ...mais });
+  const montar = (marcar: number[] | null) => acao.rodar(async () => {
+    const r = await api("/os/lote/pedidos", { metodo: "POST", corpo: corpo() });
+    setPrev(r); setFeito(null);
+    setMarcados(marcar ?? r.rascunhos.filter((x: J) => x.para).map((x: J) => x.fornecedor_id));
   });
+  const ver = () => montar(null);
   const registrar = () => acao.rodar(async () => {
-    const r = await api("/os/lote/pedidos", { metodo: "POST", corpo: { item_ids: selecionados, registrar: true, fornecedor_ids: marcados } });
+    const r = await api("/os/lote/pedidos", { metodo: "POST", corpo: corpo({ registrar: true, fornecedor_ids: marcados }) });
     setFeito(r.registrados); aoTerminar();
   });
+  useEffect(() => { if (prev && !feito) montar(marcados); }, [todos, extras.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const mailto = (x: J) => `mailto:${encodeURIComponent(x.para || "")}?subject=${encodeURIComponent(x.assunto)}&body=${encodeURIComponent(x.texto)}`;
   const res = (fid: number) => feito?.find((y) => y.fornecedor_id === fid);
   if (!prev) return (
@@ -378,6 +387,24 @@ function PainelLote({ selecionados, aoTerminar }: { selecionados: number[]; aoTe
         <Botao variante="texto" onClick={() => { setPrev(null); setFeito(null); }}>Fechar</Botao>
       </div>
       {acao.erro && <div className="mt-2"><Aviso tom="ruim">{acao.erro}</Aviso></div>}
+      {!feito && (
+        <div className="mt-2 flex flex-wrap items-center gap-4">
+          <label className="flex items-center gap-2"><input type="checkbox" checked={todos} onChange={(e) => setTodos(e.target.checked)} />
+            Cada e-mail leva todos os {selecionados.length} itens marcados</label>
+          <div className="relative">
+            <input aria-label="Adicionar fornecedor" placeholder="Adicionar fornecedor (nome)" className={campoCls} style={{ width: 260 }} value={busca} onChange={(e) => setBusca(e.target.value)} />
+            {busca.trim().length >= 3 && (achados.dados?.fornecedores || []).length > 0 && (
+              <ul className="absolute z-10 mt-1 max-h-60 w-[320px] overflow-auto rounded-lg border border-[#EAECF0] bg-white shadow">
+                {(achados.dados?.fornecedores || []).slice(0, 8).map((f: J) => (
+                  <li key={f.id}><button type="button" className="w-full px-3 py-2 text-left hover:bg-[#F0FAF9]"
+                    onClick={() => { if (!extras.some((x) => x.id === f.id)) { setExtras([...extras, f]); setMarcados((m) => [...m, f.id]); } setBusca(""); }}>
+                    {f.nome}<span className="block text-[12px] text-[#667085]">{f.vendedor_email || f.email || "sem e-mail"}</span></button></li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
       <table className="mt-2 w-full">
         <thead className={theadCls}><tr><th className={`${th} w-10`}><span className="sr-only">Incluir</span></th><th className={th}>Fornecedor</th><th className={th}>Para</th><th className={th}>Itens</th><th className={th}></th></tr></thead>
         <tbody>
