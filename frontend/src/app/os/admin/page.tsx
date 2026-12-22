@@ -152,6 +152,7 @@ function Contas() {
 
 function Parametros() {
   const { dados, erro, carregando, recarregar } = useApi<J>("/os/admin/parametros");
+  const pessoas = useApi<J[]>("/os/admin/usuarios");
   const acao = useAcao();
   const [ok, setOk] = useState("");
   const [v, setV] = useState<J | null>(null);
@@ -162,6 +163,7 @@ function Parametros() {
     motivos: (atual("listas.motivos_declinio", []) as string[]).join("\n"),
     categorias: (atual("listas.categorias", []) as string[]).join("\n"),
     dias: String(atual("resultado.dias_sem_ganho", 15)),
+    proposta: String((atual("distribuicao.proposta_obrigatoria", {}) as J).user_id || ""),
     metas: Object.fromEntries(METAS.map(([k]) => [k, (atual("tv.metas", { encerra_hoje_max: 0, sem_responsavel_max: 0 }) as J)[k] ?? ""].map(String))) as Record<string, string>,
   } : null);
   const gravar = (chave: string, valor: any) => acao.rodar(async () => { await api(`/os/admin/parametros/${chave}`, { metodo: "PUT", corpo: { valor } }); setOk(`Salvo: ${chave}`); setV(null); recarregar(); });
@@ -182,6 +184,15 @@ function Parametros() {
       <Cartao titulo="Resultado das cotações">
         <Campo rotulo="Dias sem pedido para contar como perdida" dica="O Coupa só avisa quando a Seven ganha. Item enviado ao Coupa sem pedido até esse número de dias depois do encerramento do evento passa a contar como perdido. Se o pedido chegar depois, ainda dá para marcar como ganha. Padrão: 15."><input inputMode="numeric" className={campoCls} value={estado.dias} onChange={(e) => set({ dias: e.target.value })} /></Campo>
         <div className="mt-2"><Botao disabled={acao.ocupado || !/^\d+$/.test(estado.dias.trim())} onClick={() => gravar("resultado.dias_sem_ganho", Number(estado.dias.trim()))}>Salvar prazo</Botao></div>
+      </Cartao>
+      <Cartao titulo="Eventos com proposta obrigatória">
+        <Campo rotulo="Quem recebe" dica="Evento que exige proposta técnica ou comercial (o asterisco no Coupa) vai inteiro para esta pessoa, fora da divisão da equipe. Vazio: entra na divisão normal.">
+          <select className={campoCls} value={estado.proposta} onChange={(e) => set({ proposta: e.target.value })}>
+            <option value="">Ninguém (divisão normal)</option>
+            {(pessoas.dados || []).filter((p: J) => p.ativo).map((p: J) => <option key={p.user_id} value={p.user_id}>{p.nome || p.email}</option>)}
+          </select>
+        </Campo>
+        <div className="mt-2"><Botao disabled={acao.ocupado} onClick={() => gravar("distribuicao.proposta_obrigatoria", estado.proposta ? { user_id: estado.proposta } : {})}>Salvar</Botao></div>
       </Cartao>
       <Cartao titulo="Metas do modo TV">
         <p className="mb-3 text-[13px] text-[#667085]">Quando uma meta não é atingida, o modo TV mostra um alerta no topo. Deixe em branco para não avisar.</p>

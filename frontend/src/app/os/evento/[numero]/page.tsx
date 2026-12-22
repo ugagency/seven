@@ -58,6 +58,7 @@ export default function Evento() {
             : <a href={linkCoupa(evento)!} target="seven-coupa" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[14px] font-semibold text-[#00756D] hover:underline" title="Precisa estar logado no Coupa">Abrir no Coupa<ExternalLink className="h-4 w-4" aria-hidden /></a>)}
         >Evento {evento}</Titulo>
       </div>
+      {d.proposta_obrigatoria && <div className="mb-3"><Aviso tom="alerta">Proposta obrigatória no Coupa: {d.proposta_obrigatoria === "Tecnica e Comercial" ? "técnica e comercial" : d.proposta_obrigatoria === "Tecnica" ? "técnica" : "comercial"}. Este evento vai para a pessoa definida em Administração.</Aviso></div>}
       {vaiCotar && <VaiCotar numero={evento} contas={d.contas.map((c: J) => c.nome).join(" ou ")} onFechar={() => setVaiCotar(false)} onFeito={ev.recarregar} />}
 
       <Cartao titulo="Itens do evento" semPadding>
